@@ -694,6 +694,19 @@ class BannerGrabberHelperTests(unittest.TestCase):
 
         mocked.assert_called_once_with(client)
 
+    def test_lf_only_starttls_replies_are_accepted(self) -> None:
+        self.assertTrue(starttls_probe.numeric_response_complete(b"250-STARTTLS\n250 OK\n"))
+        self.assertTrue(starttls_probe.imap_response_complete(b"* CAPABILITY STARTTLS\na001 OK done\n", b"a001"))
+        self.assertTrue(starttls_probe.pop3_capabilities_complete(b"+OK\nSTLS\n.\n"))
+
+    def test_decode_der_certificate_fails_cleanly_without_private_decoder(self) -> None:
+        import ssl
+        from modules.probes import certificates
+
+        with patch.object(ssl._ssl, "_test_decode_cert", None):
+            with self.assertRaisesRegex(ssl.SSLError, "decoder is unavailable"):
+                certificates.decode_der_certificate(b"\x30\x00")
+
 
 if __name__ == "__main__":
     unittest.main()

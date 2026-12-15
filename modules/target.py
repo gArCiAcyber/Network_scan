@@ -6,6 +6,7 @@ import ipaddress
 import math
 import multiprocessing
 import socket
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import Literal
 
@@ -225,7 +226,7 @@ def _resolve_addresses(
     except socket.gaierror as error:
         raise TargetResolutionError(f"Could not resolve target: {target}") from error
 
-    addresses: list[ResolvedAddress] = []
+    raw_records: list[tuple[socket.AddressFamily, str, int]] = []
     seen: set[tuple[int, str, int]] = set()
 
     for family, _socktype, _protocol, _canonname, sockaddr in results:
@@ -240,22 +241,34 @@ def _resolve_addresses(
             continue
 
         seen.add(key)
-        socket_family = socket.AddressFamily(family)
-        addresses.append(
-            ResolvedAddress(
-                address=address,
-                family=socket_family,
-                reverse_dns=_reverse_dns(address, socket_family, scope_id),
-                scope_id=scope_id,
-            )
-        )
+        raw_records.append((socket.AddressFamily(family), address, scope_id))
 
-    if not addresses:
+    if not raw_records:
         raise TargetResolutionError(
             f"Target has no {mode} addresses: {target}"
         )
 
-    return tuple(addresses)
+    if len(raw_records) == 1:
+        socket_family, address, scope_id = raw_records[0]
+        ptr_names = [_reverse_dns(address, socket_family, scope_id)]
+    else:
+        with ThreadPoolExecutor(max_workers=min(8, len(raw_records))) as executor:
+            ptr_names = list(
+                executor.map(
+                    lambda item: _reverse_dns(item[1], item[0], item[2]),
+                    raw_records,
+                )
+            )
+
+    return tuple(
+        ResolvedAddress(
+            address=address,
+            family=socket_family,
+            reverse_dns=reverse_dns,
+            scope_id=scope_id,
+        )
+        for (socket_family, address, scope_id), reverse_dns in zip(raw_records, ptr_names)
+    )
 
 
 def _resolution_worker(sender, target, mode):

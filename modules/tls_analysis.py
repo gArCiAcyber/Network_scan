@@ -351,7 +351,7 @@ def build_certificate_reasons(
         reasons.append(
             build_tls_reason(
                 reason_id="hostname_mismatch",
-                severity="medium",
+                severity="high",
                 title="Certificate hostname mismatch",
                 evidence=(
                     f"The certificate names do not match the target host "

@@ -7,15 +7,18 @@ import re
 import os
 import signal
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
 import time
 from collections import deque
 from collections.abc import Callable, Iterable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import ExitStack
 from dataclasses import dataclass, replace
 from pathlib import Path
+from uuid import uuid4
 
 from modules.target import normalize_address_family
 from modules.provider_compatibility import PROVIDERS, VERSION_PATTERN, classify_version, missing_flags
@@ -428,6 +431,7 @@ def run_amass(
     executable_path: str | None = None,
     graph_parent: Path | None = None,
     candidate_callback: Callable[[str], None] | None = None,
+    detected_version: str | None = None,
 ) -> ProviderRunResult:
     """Run Amass passive discovery and return clean subdomain results."""
     executable = resolve_provider_executable(
@@ -437,27 +441,33 @@ def run_amass(
         explicit_path=executable_path,
     )
     started = time.monotonic()
-    version_lines: list[str] = []
-    version_result = run_passive_provider(
-        "", "Amass version", [executable, "-version"],
-        timeout=min(timeout, 10) if timeout is not None else 10,
-        output_parser=lambda line: version_lines.append(line),
-    )
-    version = VERSION_PATTERN.search("\n".join([*version_lines, *version_result.diagnostics]))
-    if version_result.status != "completed" or version is None:
-        return ProviderRunResult([], "failed", reason="Unable to verify Amass version.",
-                                 diagnostics=version_result.diagnostics)
-    if classify_version("amass", version.group(1)) == "unsupported":
+    if detected_version and detected_version != "unknown":
+        version_str = detected_version
+        version_display = detected_version
+    else:
+        version_lines: list[str] = []
+        version_result = run_passive_provider(
+            "", "Amass version", [executable, "-version"],
+            timeout=min(timeout, 10) if timeout is not None else 10,
+            output_parser=lambda line: version_lines.append(line),
+        )
+        version = VERSION_PATTERN.search("\n".join([*version_lines, *version_result.diagnostics]))
+        if version_result.status != "completed" or version is None:
+            return ProviderRunResult([], "failed", reason="Unable to verify Amass version.",
+                                     diagnostics=version_result.diagnostics)
+        version_str = version.group(1)
+        version_display = version.group(0)
+    if classify_version("amass", version_str) == "unsupported":
         return ProviderRunResult(
             [], "failed", reason=(
-                f"Amass {version.group(0)} is unsupported. Use Amass 3.x, 4.x, or 5.x "
+                f"Amass {version_display} is unsupported. Use Amass 3.x, 4.x, or 5.x "
                 "with --amass-path."
             ),
         )
     remaining = timeout - (time.monotonic() - started) if timeout is not None else None
     if remaining is not None and remaining <= 0:
         return ProviderRunResult([], "timed_out", reason=f"Timed out after {timeout:g} seconds.")
-    if version.group(1).startswith("5."):
+    if version_str.startswith("5."):
         return _run_amass_v5(domain, executable, remaining, telemetry_callback,
                              graph_parent, candidate_callback)
 
@@ -476,8 +486,14 @@ def run_amass(
     )
 
 
-def _amass_engine_ready() -> bool:
-    """Recognize the local Amass GraphQL engine without touching other services."""
+def _amass_engine_ready(probe_graphql: bool = True) -> bool:
+    """Check TCP port 4000 occupancy, probing /graphql only on our own engine."""
+    if not probe_graphql:
+        try:
+            with socket.create_connection(("127.0.0.1", 4000), timeout=0.25):
+                return True
+        except OSError:
+            return False
     connection = http.client.HTTPConnection("127.0.0.1", 4000, timeout=0.25)
     try:
         connection.request("POST", "/graphql", '{"query":"{__typename}"}',
@@ -490,19 +506,23 @@ def _amass_engine_ready() -> bool:
         connection.close()
 
 
-def _amass_v5_config() -> Path:
-    """Use Amass's own config while rejecting active enumeration settings."""
+def _amass_v5_config() -> Path | None:
+    """Use Amass's own config when present while rejecting active settings."""
     if any(name.startswith(("AMASS_DB_", "AMASS_ENGINE_")) for name in os.environ):
         raise ValueError("Amass 5 engine/database environment overrides prevent an isolated local run.")
     configured = os.environ.get("AMASS_CONFIG")
     if configured:
         config = Path(configured).expanduser()
+        if not config.is_file():
+            raise ValueError(f"Amass 5 configuration was not found: {config}.")
     elif os.name == "nt":
         config = Path(os.environ.get("APPDATA", Path.home() / "AppData/Roaming")) / "amass/config.yaml"
+        if not config.is_file():
+            return None
     else:
         config = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "amass/config.yaml"
-    if not config.is_file():
-        raise ValueError(f"Amass 5 configuration was not found: {config}.")
+        if not config.is_file():
+            return None
     settings = "\n".join(line.split("#", 1)[0] for line in config.read_text(encoding="utf-8").splitlines())
     if re.search(r"(?im)(?:^|[,{])[ \t]*[\"']?(?:engine|database)[\"']?[ \t]*:", settings):
         raise ValueError("Amass 5 configuration uses an external engine or database; local isolated runs require defaults.")
@@ -538,10 +558,10 @@ def _run_amass_v5(
         config = _amass_v5_config()
     except (OSError, ValueError) as error:
         return ProviderRunResult([], "failed", reason=str(error))
-    if _amass_engine_ready():
+    if _amass_engine_ready(probe_graphql=False):
         return ProviderRunResult([], "failed", reason=(
-            "An Amass engine is already running on 127.0.0.1:4000. "
-            "Stop it before retrying; Amass 5 cannot isolate this run on an existing engine."
+            "Port 127.0.0.1:4000 is already in use or an Amass engine is already running. "
+            "Stop it before retrying; Amass 5 cannot isolate this run on an occupied port."
         ))
     with ExitStack() as stack:
         if graph_parent is None:
@@ -589,10 +609,11 @@ def _run_amass_v5(
             if remaining is not None and remaining <= 0:
                 return ProviderRunResult([], "timed_out", reason="Amass process budget exhausted.")
             interrupted = False
+            config_args = ["-config", str(config)] if config is not None else []
             try:
                 enumeration = run_passive_provider(
                     domain, "Amass", [executable, "enum", "-passive", "-d", domain,
-                                      "-dir", str(graph_directory), "-config", str(config), "-nocolor"],
+                                      "-dir", str(graph_directory), *config_args, "-nocolor"],
                     telemetry_callback=telemetry_callback, timeout=remaining,
                     stderr_filter=lambda data: AMASS_PROGRESS_PATTERN.sub(b"", data),
                     deferred_results=True, candidate_callback=candidate_callback,
@@ -613,7 +634,7 @@ def _run_amass_v5(
             try:
                 names = run_passive_provider(
                     domain, "Amass results", [executable, "subs", "-names", "-d", domain,
-                                             "-dir", str(graph_directory), "-config", str(config), "-nocolor"],
+                                             "-dir", str(graph_directory), *config_args, "-nocolor"],
                     telemetry_callback=telemetry_callback, timeout=query_timeout,
                     candidate_callback=candidate_callback,
                 )
@@ -756,3 +777,66 @@ def run_dnsx(
     except ProviderInterrupted as error:
         raise ProviderInterrupted(replace(error.result, metadata=metadata)) from error
     return replace(result, metadata=metadata)
+
+
+def filter_wildcard_subdomains(
+    domain: str,
+    candidates: Iterable[str],
+    *,
+    address_family: str = "dual-stack",
+    max_workers: int = 16,
+) -> tuple[list[str], dict[str, object]]:
+    """Detect wildcard DNS via two synthetic labels and filter matching candidates."""
+    root = domain.strip().lower().rstrip(".")
+    unique_candidates = sorted({name.strip().lower().rstrip(".") for name in candidates if name.strip()})
+    family_mode = normalize_address_family(address_family)
+    family_flag = (
+        socket.AF_INET
+        if family_mode == "ipv4"
+        else socket.AF_INET6
+        if family_mode == "ipv6"
+        else socket.AF_UNSPEC
+    )
+
+    def resolve_ips(hostname: str) -> set[str]:
+        try:
+            records = socket.getaddrinfo(hostname, None, family_flag, socket.SOCK_STREAM)
+        except OSError:
+            return set()
+        return {
+            sockaddr[0]
+            for rec_family, _socktype, _proto, _canon, sockaddr in records
+            if rec_family in (socket.AF_INET, socket.AF_INET6) and sockaddr
+        }
+
+    wildcard_ips: set[str] = set()
+    for _ in range(2):
+        wildcard_ips.update(resolve_ips(f"hylianscan-wc-{uuid4().hex[:12]}.{root}"))
+
+    if not wildcard_ips:
+        return unique_candidates, {
+            "detected": False,
+            "wildcard_ips": [],
+            "filtered_count": 0,
+        }
+
+    if not unique_candidates:
+        return [], {
+            "detected": True,
+            "wildcard_ips": sorted(wildcard_ips),
+            "filtered_count": 0,
+        }
+
+    with ThreadPoolExecutor(max_workers=min(max_workers, len(unique_candidates))) as executor:
+        resolved_sets = list(executor.map(resolve_ips, unique_candidates))
+
+    kept = [
+        candidate
+        for candidate, ips in zip(unique_candidates, resolved_sets)
+        if ips and bool(ips - wildcard_ips)
+    ]
+    return kept, {
+        "detected": True,
+        "wildcard_ips": sorted(wildcard_ips),
+        "filtered_count": len(unique_candidates) - len(kept),
+    }

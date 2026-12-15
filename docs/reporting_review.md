@@ -76,13 +76,13 @@ not mean evidence was removed from the in-memory result.
 | Per-connection response timing | JSON | It is not a blanket host latency measurement. |
 | HTTP report filter and shown/hidden counts | Summary whenever selected | Label explicitly as report-only. Does not describe reduced scan traffic. |
 | Run ID, start/finish timestamps | TXT footer and JSON | Keep report correlation without repeating execution status/outcome dictionaries. |
-| Passive domain | Heading | Replaces ambiguous “Target Realm” label. |
+| Passive domain | Heading: `Target` in quiet output, `Target Realm` in the themed summary | Identifies the requested domain; neither label implies that any name resolves. |
 | Passive candidate count | Summary | Sum of provider name-list lengths before cross-provider deduplication; not a count of raw provider stdout records. |
 | Unique passive names saved | Summary | Describes final list, which can be DNSx-filtered. Does not imply live hosts. |
 | Provider name, status, returned-name count | Provider table | Success with zero names is different from timeout/failure. Provider status is available in `ProviderRunResult`. |
 | Passive provider exit code, reason, source attribution, candidate list, DNSx metadata | JSON; failure reason also in terminal error | Final TXT remains a sorted name list usable in pipelines. Detailed provenance is not inserted into that file. |
 | DNS validation status | Passive summary | Separates passive candidates, DNSx A/AAAA evidence, and untested service reachability. |
-| Passive TXT path | Summary, labeled Output Path | “Slate Database” overstated what the plain name-list file contains. |
+| Passive TXT path | `Output Path` in quiet output, `Slate Database` in the themed summary | The file is a plain name list; the themed label is decorative, and the quiet label states what the path is. |
 | HTTPx status, requested targets, returned records, reason/path | Optional enrichment summary | “Targets probed” was false on skipped execution; record count alone does not prove each record is a live service. JSON compatibility fields are retained. |
 | HTTPx status code, URL, title, technologies | Optional table, existing 20-record preview | Complete records remain JSONL and optional passive JSON. Wrap and escape controls in display. |
 | Nmap service scan target, requested ports, status/reason, elapsed time | One optional summary with per-address rows | “Ports scanned” was false for skipped/failed execution. One header covers every address, including partial evidence. |

@@ -30,3 +30,7 @@ build/
 dist/
 *.egg-info/
 
+# External tool runtime artifacts
+resume.cfg
+.amass-check/
+

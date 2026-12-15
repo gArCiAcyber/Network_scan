@@ -7,7 +7,6 @@ from unittest.mock import patch
 
 from core.cli import (
     get_passive_providers,
-    has_explicit_stance,
     is_information_command,
     is_nmap_xml_import_command,
     is_quiet_mode,
@@ -15,7 +14,6 @@ from core.cli import (
     parse_custom_ports,
     parse_match_codes,
     parse_ports_list,
-    resolve_port_profile_label,
     resolve_scan_scope_label,
     resolve_scan_stance,
     resolve_target_argument,
@@ -237,13 +235,6 @@ class CLIHelperTests(unittest.TestCase):
 
         self.assertEqual(stance.name, "balanced")
         self.assertEqual(stance.lore_alias, "Nayru")
-        self.assertFalse(has_explicit_stance(build_args()))
-
-    def test_has_explicit_stance_detects_user_supplied_stance(self) -> None:
-        args = build_args(stance="balanced")
-
-        self.assertTrue(has_explicit_stance(args))
-        self.assertEqual(resolve_scan_stance(args).name, "balanced")
 
     def test_resolve_scan_scope_label_returns_expected_labels(self) -> None:
         self.assertEqual(resolve_scan_scope_label(build_args()), "Default Target List")
@@ -258,13 +249,6 @@ class CLIHelperTests(unittest.TestCase):
         self.assertEqual(
             resolve_scan_scope_label(build_args(port_profile="sheikah")),
             "Port Profile: web / sheikah",
-        )
-
-    def test_resolve_port_profile_label_returns_profile_and_alias(self) -> None:
-        self.assertIsNone(resolve_port_profile_label(build_args()))
-        self.assertEqual(
-            resolve_port_profile_label(build_args(port_profile="castle")),
-            "admin / castle",
         )
 
     def test_get_passive_providers_returns_selected_providers(self) -> None:
@@ -485,7 +469,6 @@ class CLIHelperTests(unittest.TestCase):
 
         self.assertEqual(args.target, "example.com")
         self.assertEqual(args.stance, "nayru")
-        self.assertTrue(has_explicit_stance(args))
 
     def test_parse_arguments_preserves_positional_target(self) -> None:
         with patch("sys.argv", ["hylianscan", "example.com"]):

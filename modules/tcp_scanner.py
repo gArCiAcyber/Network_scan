@@ -15,7 +15,16 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from modules.banner_grabber import grab_service_banner
-from modules.probes.generic import PROBE_DEADLINE, PROBE_CANCEL, COLLECTION_ERRORS, COLLECTED_RESPONSES
+from modules.probes.generic import (
+    COLLECTED_RESPONSES,
+    COLLECTION_ERRORS,
+    PROBE_CANCEL,
+    PROBE_DEADLINE,
+    send_probe_and_grab_banner,
+)
+from modules.probes.http import build_http_get_request, http_needs_get_fallback
+from modules.probes.registry import HTTP_PORTS, HTTPS_PORTS, PROBE_METHOD_HTTP_GET_FALLBACK
+from modules.probes.tls import grab_tls_protocol_banner
 from modules.target import normalize_host_identity
 from modules.ports import build_web_url, get_service_name, normalize_ports
 from modules.rate_limiter import MaxRatePacer
@@ -215,12 +224,50 @@ def probe_open_service(
 
             errors = []
             responses = []
-            deadline_token = PROBE_DEADLINE.set(time.monotonic() + (probe_timeout if probe_timeout is not None else 10.0))
+            deadline = time.monotonic() + (probe_timeout if probe_timeout is not None else 10.0)
+            deadline_token = PROBE_DEADLINE.set(deadline)
             cancel_token = PROBE_CANCEL.set(cancel_event)
             errors_token = COLLECTION_ERRORS.set(errors)
             responses_token = COLLECTED_RESPONSES.set(responses)
+            normalized_host = normalize_host_identity(target_host)
+            sockaddr = _address_record(resolved_ip, family, scope_id).socket_address(finding.port)
             try:
-                banner, tls, probe = grab_service_banner(client, normalize_host_identity(target_host), finding.port)
+                banner, tls, probe = grab_service_banner(client, normalized_host, finding.port)
+                if (
+                    http_needs_get_fallback(banner)
+                    and finding.port in (HTTP_PORTS | HTTPS_PORTS)
+                    and (cancel_event is None or not cancel_event.is_set())
+                    and deadline - time.monotonic() > 0.05
+                ):
+                    if pacer is not None:
+                        pacer.wait(cancel_event) if cancel_event is not None else pacer.wait()
+                    if cancel_event is None or not cancel_event.is_set():
+                        get_payload = build_http_get_request(
+                            normalized_host,
+                            None if finding.port in (80, 443) else finding.port,
+                        )
+                        try:
+                            with socket.socket(family, socket.SOCK_STREAM) as fallback_client:
+                                fallback_client.settimeout(min(timeout, max(0.05, deadline - time.monotonic())))
+                                if fallback_client.connect_ex(sockaddr) == 0:
+                                    if finding.port in HTTPS_PORTS:
+                                        fallback_banner, fallback_tls = grab_tls_protocol_banner(
+                                            fallback_client, normalized_host, get_payload
+                                        )
+                                        if fallback_tls and fallback_tls.get("status") == "collected":
+                                            tls = fallback_tls
+                                    else:
+                                        fallback_banner = send_probe_and_grab_banner(
+                                            fallback_client,
+                                            get_payload,
+                                            end_marker=b"\r\n\r\n",
+                                            preserve_lines=True,
+                                        )
+                                    if fallback_banner and fallback_banner.lstrip().startswith("HTTP/"):
+                                        banner = fallback_banner
+                                        probe = {**(probe or {}), "method": PROBE_METHOD_HTTP_GET_FALLBACK}
+                        except OSError:
+                            pass
             finally:
                 PROBE_DEADLINE.reset(deadline_token)
                 PROBE_CANCEL.reset(cancel_token)
@@ -324,6 +371,7 @@ def scan_tcp_ports(
     http_probing: bool = True,
     pacer: MaxRatePacer | None = None,
     probe_timeout: float | None = None,
+    service_probing: bool = True,
 ) -> ScanResult:
     """Discover then probe; cancellation returns all evidence collected so far."""
     started_at = time.perf_counter()
@@ -351,7 +399,8 @@ def scan_tcp_ports(
             if state in {"error", "unreachable"}:
                 errors[str(code) if code is not None else "unknown"] += 1
 
-    for phase in ("discovery", "probing"):
+    phases = ("discovery", "probing") if service_probing else ("discovery",)
+    for phase in phases:
         if cancelled.is_set():
             break
         work = ([(address, port) for address in address_records for port in ports_to_scan]

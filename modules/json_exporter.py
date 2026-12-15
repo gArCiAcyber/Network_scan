@@ -350,6 +350,50 @@ def write_tcp_json_report(
     write_text_atomic(output_path, json.dumps(document, indent=2, sort_keys=True) + "\n")
 
 
+def write_multi_tcp_json_report(
+    runs: Sequence[
+        tuple[
+            ScanResult,
+            NmapEnrichmentResult | None,
+            int,
+            Sequence[HostDiscoveryResult] | None,
+        ]
+    ],
+    output_path: Path,
+    *,
+    input_list_path: str,
+    unresolved_targets: Sequence[Mapping[str, str]] = (),
+    report_filters: Mapping[str, Any] | None = None,
+) -> None:
+    """Write consolidated multi-target TCP scan results as pretty JSON."""
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    target_documents = [
+        build_tcp_scan_document(
+            scan_result,
+            report_filters=report_filters,
+            nmap_enrichment=nmap_enrichment,
+            native_open_port_count=native_count,
+            host_discovery_results=discovery_results,
+        )
+        for scan_result, nmap_enrichment, native_count, discovery_results in runs
+    ]
+    document = {
+        "schema": {
+            "name": "hylianscan_tcp_multi_scan",
+            "version": 1,
+        },
+        "batch": {
+            "input_list": input_list_path,
+            "targets_requested": len(runs) + len(unresolved_targets),
+            "targets_scanned": len(runs),
+            "targets_unresolved": len(unresolved_targets),
+        },
+        "targets": target_documents,
+        "unresolved_targets": [dict(item) for item in unresolved_targets],
+    }
+    write_text_atomic(output_path, json.dumps(document, indent=2, sort_keys=True) + "\n")
+
+
 def normalize_subdomain_results(subdomains: Sequence[str]) -> list[str]:
     """Normalize, deduplicate, and sort subdomain results for export."""
     normalized = {
@@ -402,6 +446,7 @@ def build_subdomain_discovery_document(
     provider_results: Mapping[str, ProviderRunResult | Sequence[str]],
     httpx_result: HttpxResult | None = None,
     final_subdomains: Sequence[str] | None = None,
+    wildcard_filtering: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a provider-aware JSON document for passive subdomain discovery."""
     provider_documents = build_subdomain_provider_documents(provider_results)
@@ -456,6 +501,8 @@ def build_subdomain_discovery_document(
         }
         if "metadata" in dnsx_document:
             results["resolution"]["metadata"] = dnsx_document["metadata"]
+    if wildcard_filtering is not None:
+        results["wildcard_filtering"] = dict(wildcard_filtering)
 
     document = {
         "schema": {
@@ -485,7 +532,7 @@ def build_subdomain_discovery_document(
         }
         if httpx_result.reason:
             httpx_document["reason"] = httpx_result.reason
-        else:
+        if httpx_result.findings or not httpx_result.reason:
             httpx_document["results"] = list(httpx_result.findings)
         document["enrichment"] = {"httpx": httpx_document}
 
@@ -498,6 +545,7 @@ def write_subdomain_json_report(
     output_path: Path,
     httpx_result: HttpxResult | None = None,
     final_subdomains: Sequence[str] | None = None,
+    wildcard_filtering: Mapping[str, Any] | None = None,
 ) -> None:
     """Write passive subdomain discovery results as provider-aware JSON."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -506,6 +554,7 @@ def write_subdomain_json_report(
         provider_results,
         httpx_result=httpx_result,
         final_subdomains=final_subdomains,
+        wildcard_filtering=wildcard_filtering,
     )
     write_text_atomic(output_path, json.dumps(document, sort_keys=True) + "\n")
 

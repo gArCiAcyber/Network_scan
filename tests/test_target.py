@@ -1,5 +1,6 @@
 """Tests for target validation and resolution."""
 
+import time
 import unittest
 import socket
 from unittest.mock import patch
@@ -24,7 +25,11 @@ class TargetResolutionTests(unittest.TestCase):
             patch("modules.target.socket.getaddrinfo", return_value=resolver_results),
             patch(
                 "modules.target.socket.getnameinfo",
-                side_effect=[("v4.example.test", 0), ("v6.example.test", 0)],
+                side_effect=lambda sockaddr, _flags: (
+                    ("v6.example.test", 0)
+                    if ":" in sockaddr[0]
+                    else ("v4.example.test", 0)
+                ),
             ),
         ):
             target = resolve_target("example.test")
@@ -68,6 +73,30 @@ class TargetResolutionTests(unittest.TestCase):
     def test_explicit_ipv4_rejects_an_ipv6_literal(self) -> None:
         with self.assertRaises(TargetResolutionError):
             resolve_target("::1", ADDRESS_FAMILY_IPV4)
+
+    def test_resolve_target_parallelizes_reverse_dns_across_multiple_addresses(self) -> None:
+        resolver_results = tuple(
+            (socket.AF_INET, socket.SOCK_STREAM, 6, "", (f"192.0.2.{index}", 0))
+            for index in range(1, 5)
+        )
+
+        def slow_ptr(sockaddr, _flags):
+            time.sleep(0.15)
+            return (f"host-{sockaddr[0]}.example.test", 0)
+
+        started = time.perf_counter()
+        with (
+            patch("modules.target.socket.getaddrinfo", return_value=resolver_results),
+            patch("modules.target.socket.getnameinfo", side_effect=slow_ptr),
+        ):
+            target = resolve_target("example.test")
+        elapsed = time.perf_counter() - started
+
+        self.assertLess(elapsed, 0.5)
+        self.assertEqual(
+            [record.reverse_dns for record in target.address_records],
+            [f"host-192.0.2.{index}.example.test" for index in range(1, 5)],
+        )
 
 
 if __name__ == "__main__":

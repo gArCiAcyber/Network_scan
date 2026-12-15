@@ -1,5 +1,6 @@
 """Human-readable TCP reports; full protocol evidence lives in JSON."""
 
+import ipaddress
 import sys
 
 from core.colors import (
@@ -11,6 +12,7 @@ from core.colors import (
     WARNING_YELLOW,
 )
 from core.terminal import escape_controls, format_separator, wrap_report
+from modules.http_metadata import extract_http_header
 from modules.tcp_scanner import PortScanResult, ScanResult
 
 
@@ -51,6 +53,50 @@ def scan_addresses(summary: ScanResult) -> list[str]:
     )]
 
 
+def _endpoint_sort_key(address: str, port: int) -> tuple[int, int, bytes, str, int]:
+    """Sort IPv4 numerically before IPv6, keeping unknown addresses last."""
+    host, _, scope = address.partition("%")
+    try:
+        parsed = ipaddress.ip_address(host)
+        return (0, parsed.version, parsed.packed, scope, port)
+    except ValueError:
+        return (1, 99, host.encode("utf-8", errors="replace"), scope, port)
+
+
+def _format_finding_evidence(finding: PortScanResult) -> str | None:
+    """Format one compact factual observation line for opt-in --verbose reports."""
+    parts: list[str] = []
+    banner = getattr(finding, "banner", None)
+    if isinstance(banner, str) and banner.strip():
+        first_line = banner.splitlines()[0].strip()
+        if first_line.startswith("HTTP/"):
+            http_bits = [first_line]
+            server = extract_http_header(banner, "server")
+            location = extract_http_header(banner, "location")
+            if server:
+                http_bits.append(f"server: {server}")
+            if location:
+                http_bits.append(f"location: {location[:80]}")
+            parts.append("http: " + " | ".join(http_bits))
+        else:
+            compact = " ".join(banner.split())
+            parts.append(f"banner: {compact[:120]}")
+    tls = getattr(finding, "tls", None)
+    if isinstance(tls, dict) and tls.get("status") == "collected":
+        tls_bits: list[str] = []
+        protocol = (tls.get("handshake") or {}).get("protocol")
+        if protocol:
+            tls_bits.append(str(protocol))
+        subject = ((tls.get("certificate") or {}).get("subject") or {}).get("commonName")
+        if isinstance(subject, list) and subject:
+            tls_bits.append(f"CN={subject[0]}")
+        if tls_bits:
+            parts.append("tls: " + " | ".join(tls_bits))
+    if not parts:
+        return None
+    return "  |_ " + escape_controls(" ; ".join(parts))
+
+
 def build_report_lines(
     summary: ScanResult,
     scan_scope: str,
@@ -58,6 +104,7 @@ def build_report_lines(
     http_status_filter: str | None,
     *,
     quiet: bool = False,
+    show_evidence: bool = False,
 ) -> list[str]:
     """Render compact endpoint findings while retaining scan outcomes."""
     native_count = len(summary.open_ports) if native_open_port_count is None else native_open_port_count
@@ -127,19 +174,23 @@ def build_report_lines(
             lines.append(format_separator())
         return lines
 
-    findings: list[tuple[str, int]] = []
+    findings: list[tuple[str, int, PortScanResult]] = []
     for finding in summary.open_ports:
         # Never attribute a legacy finding to an arbitrary IP in a multi-address run.
         address = format_finding_address(finding) or (
             addresses[0] if len(addresses) == 1 else "?"
         )
-        findings.append((address, finding.port))
+        findings.append((address, finding.port, finding))
     lines.append("")
-    for address, port in sorted(findings):
+    for address, port, finding in sorted(findings, key=lambda item: _endpoint_sort_key(item[0], item[1])):
         endpoint = f"[{address}]" if ":" in address else address
         lines.append(f"Open {endpoint}:{port}")
-    if len(addresses) > 1 and all(address != "?" for address, _ in findings):
-        shown_addresses = {address for address, _ in findings}
+        if show_evidence:
+            evidence_line = _format_finding_evidence(finding)
+            if evidence_line:
+                lines.append(evidence_line)
+    if len(addresses) > 1 and all(address != "?" for address, _, _ in findings):
+        shown_addresses = {address for address, _, _ in findings}
         without_findings = [address for address in addresses if address not in shown_addresses]
         for address in without_findings:
             if http_status_filter is None:
@@ -156,8 +207,16 @@ def build_final_panel(
     scan_scope: str = "Default Target List",
     native_open_port_count: int | None = None,
     http_status_filter: str | None = None,
+    *,
+    show_evidence: bool = False,
 ) -> str:
-    lines = build_report_lines(summary, scan_scope, native_open_port_count, http_status_filter)
+    lines = build_report_lines(
+        summary,
+        scan_scope,
+        native_open_port_count,
+        http_status_filter,
+        show_evidence=show_evidence,
+    )
     report = wrap_report("\n".join(lines))
     colored = []
     for line in report.splitlines():
@@ -190,10 +249,15 @@ def build_saved_text_report(
     base_report: str | None = None,
     match_code_expression: str | None = None,
     nmap_text: str | None = None,
+    *,
+    show_evidence: bool = False,
 ) -> str:
     """Keep TXT readable; detailed settings, bytes, and TLS remain in JSON."""
     report = base_report or build_quiet_final_panel(
-        summary, scan_scope=scan_scope, http_status_filter=match_code_expression,
+        summary,
+        scan_scope=scan_scope,
+        http_status_filter=match_code_expression,
+        show_evidence=show_evidence,
     )
     metadata = []
     for label, field in (("Run ID", "run_id"), ("Started", "started_at"), ("Finished", "finished_at")):
@@ -210,8 +274,15 @@ def build_quiet_final_panel(
     scan_scope: str = "Default Target List",
     native_open_port_count: int | None = None,
     http_status_filter: str | None = None,
+    *,
+    show_evidence: bool = False,
 ) -> str:
     """Render the findings without decorative branding or terminal controls."""
     return wrap_report("\n".join(build_report_lines(
-        summary, scan_scope, native_open_port_count, http_status_filter, quiet=True,
+        summary,
+        scan_scope,
+        native_open_port_count,
+        http_status_filter,
+        quiet=True,
+        show_evidence=show_evidence,
     )))

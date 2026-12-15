@@ -5,15 +5,24 @@ import ssl
 from typing import Any
 
 from modules.probes.generic import (
+    BANNER_SIZE,
+    COLLECTED_RESPONSES,
+    COLLECTION_ERRORS,
+    MAX_BANNER_SIZE,
+    PROBE_DEADLINE,
     grab_banner,
+    imap_response_complete,
     limit_socket_timeout,
     merge_banner_parts,
+    numeric_response_complete,
+    pop3_capabilities_complete,
     send_probe_and_grab_banner,
 )
 from modules.probes.registry import (
     PROBE_METHOD_FTP_AUTH_TLS,
     PROBE_METHOD_FTP_SYST,
     PROBE_METHOD_IMAP_STARTTLS,
+    PROBE_METHOD_LDAP_STARTTLS,
     PROBE_METHOD_POP3_STLS,
     PROBE_METHOD_SMTP_EHLO,
     TRANSPORT_SECURITY_NONE,
@@ -31,26 +40,8 @@ POP3_CAPA_PAYLOAD = b"CAPA\r\n"
 POP3_STLS_PAYLOAD = b"STLS\r\n"
 FTP_AUTH_TLS_PAYLOAD = b"AUTH TLS\r\n"
 FTP_SYST_PAYLOAD = b"SYST\r\n"
-
-
-def numeric_response_complete(data: bytes) -> bool:
-    """SMTP/FTP replies end with the initial code followed by a space, not '-'."""
-    code = data[:3]
-    return len(code) == 3 and code.isdigit() and any(
-        line == code or line.startswith(code + b" ")
-        for line in data.split(b"\r\n")[:-1]
-    )
-
-
-def imap_response_complete(data: bytes, tag: bytes) -> bool:
-    """Wait for the complete response bearing the command's tag."""
-    return any(line.upper().startswith(tag.upper() + b" ")
-               for line in data.split(b"\r\n")[:-1])
-
-
-def pop3_capabilities_complete(data: bytes) -> bool:
-    """CAPA ends with a dot line, or a single negative status line."""
-    return b"\r\n.\r\n" in data or (data.startswith(b"-ERR") and b"\r\n" in data)
+LDAP_STARTTLS_OID = b"1.3.6.1.4.1.1466.20037"
+LDAP_STARTTLS_PAYLOAD = b"\x30\x1d\x02\x01\x01\x77\x18\x80\x161.3.6.1.4.1.1466.20037"
 
 
 def grab_smtp_banner(client: socket.socket) -> str | None:
@@ -254,7 +245,7 @@ def grab_imap_starttls_banner(
     server_hostname: str,
 ) -> tuple[str | None, dict[str, Any] | None, dict[str, Any]]:
     """Collect IMAP capabilities and upgrade to TLS when STARTTLS is available."""
-    greeting = grab_banner(client, end_marker=b"\r\n")
+    greeting = grab_banner(client, end_marker=b"\n")
     capability_response = send_probe_and_grab_banner(
         client, IMAP_CAPABILITY_PAYLOAD,
         response_complete=lambda data: imap_response_complete(data, b"a001"),
@@ -317,7 +308,7 @@ def grab_pop3_stls_banner(
     server_hostname: str,
 ) -> tuple[str | None, dict[str, Any] | None, dict[str, Any]]:
     """Collect POP3 capabilities and upgrade to TLS when STLS is available."""
-    greeting = grab_banner(client, end_marker=b"\r\n")
+    greeting = grab_banner(client, end_marker=b"\n")
     capability_response = send_probe_and_grab_banner(
         client, POP3_CAPA_PAYLOAD, response_complete=pop3_capabilities_complete,
     )
@@ -343,7 +334,7 @@ def grab_pop3_stls_banner(
         )
 
     starttls_metadata["attempted"] = True
-    stls_response = send_probe_and_grab_banner(client, POP3_STLS_PAYLOAD, end_marker=b"\r\n")
+    stls_response = send_probe_and_grab_banner(client, POP3_STLS_PAYLOAD, end_marker=b"\n")
     stls_banner = merge_banner_parts(plain_banner, stls_response)
 
     if not pop3_stls_is_ready(stls_response):
@@ -421,3 +412,139 @@ def grab_ftp_banner(client: socket.socket) -> str | None:
         client, FTP_SYST_PAYLOAD, response_complete=numeric_response_complete,
     )
     return merge_banner_parts(greeting, system_response)
+
+
+def _read_ber_length(data: bytes, offset: int) -> tuple[int, int] | None:
+    """Decode an ASN.1 BER definite length at offset -> (length, next_offset)."""
+    if offset >= len(data):
+        return None
+    first = data[offset]
+    if first < 0x80:
+        return first, offset + 1
+    octet_count = first & 0x7F
+    if octet_count == 0 or octet_count > 4 or offset + 1 + octet_count > len(data):
+        return None
+    return int.from_bytes(data[offset + 1 : offset + 1 + octet_count], "big"), offset + 1 + octet_count
+
+
+def _ber_message_complete(data: bytes) -> bool:
+    """Return True when a complete BER LDAPMessage (or non-LDAP byte) is buffered."""
+    if not data:
+        return False
+    if data[0] != 0x30:
+        return True
+    parsed = _read_ber_length(data, 1)
+    if parsed is None:
+        return len(data) > 6
+    body_len, next_offset = parsed
+    return len(data) >= next_offset + body_len
+
+
+def parse_ldap_extended_response_code(data: bytes) -> int | None:
+    """Extract the LDAPResult resultCode from an ExtendedResponse (tag 0x78)."""
+    if not data or data[0] != 0x30:
+        return None
+    outer = _read_ber_length(data, 1)
+    if outer is None:
+        return None
+    outer_len, pos = outer
+    end = min(len(data), pos + outer_len)
+    if pos >= end or data[pos] != 0x02:
+        return None
+    msg_id = _read_ber_length(data, pos + 1)
+    if msg_id is None:
+        return None
+    msg_id_len, pos = msg_id
+    pos += msg_id_len
+    if pos >= end or data[pos] != 0x78:
+        return None
+    ext_resp = _read_ber_length(data, pos + 1)
+    if ext_resp is None:
+        return None
+    _ext_len, pos = ext_resp
+    if pos >= end or data[pos] != 0x0A:
+        return None
+    code_hdr = _read_ber_length(data, pos + 1)
+    if code_hdr is None:
+        return None
+    code_len, pos = code_hdr
+    if code_len < 1 or pos + code_len > end:
+        return None
+    return int.from_bytes(data[pos : pos + code_len], "big", signed=False)
+
+
+def grab_ldap_starttls_banner(
+    client: socket.socket,
+    server_hostname: str,
+) -> tuple[str | None, dict[str, Any] | None, dict[str, Any]]:
+    """Send an LDAPv3 StartTLS ExtendedRequest and upgrade on resultCode 0."""
+    starttls_metadata = build_starttls_metadata(supported=None)
+    starttls_metadata["attempted"] = True
+    data = bytearray()
+    original_timeout = client.gettimeout()
+    deadline = PROBE_DEADLINE.get()
+    errors = COLLECTION_ERRORS.get()
+    responses = COLLECTED_RESPONSES.get()
+
+    try:
+        limit_socket_timeout(client, deadline)
+        client.sendall(LDAP_STARTTLS_PAYLOAD)
+        while len(data) < MAX_BANNER_SIZE:
+            limit_socket_timeout(client, deadline)
+            chunk = client.recv(min(BANNER_SIZE, MAX_BANNER_SIZE - len(data)))
+            if not chunk:
+                break
+            data.extend(chunk)
+            if _ber_message_complete(bytes(data)):
+                break
+    except OSError as error:
+        if errors is not None:
+            errors.append(str(error) or type(error).__name__)
+        starttls_metadata["error"] = str(error) or type(error).__name__
+    finally:
+        try:
+            client.settimeout(original_timeout)
+        except OSError:
+            pass
+
+    raw = bytes(data)
+    if responses is not None and raw:
+        responses.append(raw)
+
+    result_code = parse_ldap_extended_response_code(raw)
+    if result_code == 0:
+        starttls_metadata["supported"] = True
+        starttls_metadata["error"] = None
+        return complete_tls_upgrade_probe(
+            client,
+            server_hostname,
+            "ldap",
+            PROBE_METHOD_LDAP_STARTTLS,
+            "LDAPv3 StartTLS: ready (resultCode=0)",
+            starttls_metadata,
+        )
+
+    if result_code is not None:
+        starttls_metadata["supported"] = False
+        starttls_metadata["error"] = f"LDAP StartTLS rejected with resultCode={result_code}."
+        return (
+            f"LDAPv3 StartTLS: rejected (resultCode={result_code})",
+            None,
+            build_starttls_probe_metadata(
+                "ldap",
+                TRANSPORT_SECURITY_NONE,
+                PROBE_METHOD_LDAP_STARTTLS,
+                starttls_metadata,
+            ),
+        )
+
+    return (
+        None,
+        None,
+        build_starttls_probe_metadata(
+            "ldap",
+            TRANSPORT_SECURITY_NONE,
+            PROBE_METHOD_LDAP_STARTTLS,
+            starttls_metadata,
+        ),
+    )

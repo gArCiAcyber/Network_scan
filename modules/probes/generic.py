@@ -32,15 +32,41 @@ def limit_socket_timeout(client: socket.socket, deadline: float | None = None) -
         client.settimeout(min(current, remaining) if isinstance(current, (int, float)) else remaining)
 
 
+def numeric_response_complete(data: bytes) -> bool:
+    """SMTP/FTP replies end with the initial 3-digit code followed by a space."""
+    code = data[:3]
+    return len(code) == 3 and code.isdigit() and any(
+        line == code or line.startswith(code + b" ")
+        for line in re.split(rb"\r?\n", data)[:-1]
+    )
+
+
+def imap_response_complete(data: bytes, tag: bytes) -> bool:
+    """Wait for the complete newline-terminated response bearing the command's tag."""
+    prefix = tag.upper() + b" "
+    return any(
+        line.upper().startswith(prefix)
+        for line in re.split(rb"\r?\n", data)[:-1]
+    )
+
+
+def pop3_capabilities_complete(data: bytes) -> bool:
+    """CAPA ends with a dot line, or a single negative status line."""
+    return bool(
+        re.search(rb"(?:^|\r?\n)\.\r?\n", data)
+        or (data.startswith(b"-ERR") and b"\n" in data)
+    )
+
+
 def response_complete(data: bytes, protocol: str) -> bool:
     """Return True when a text-protocol reply has its terminating line."""
     if protocol in {"smtp", "ftp"}:
-        return bool(re.search(rb"(?m)^\d{3} [^\r\n]*\r?\n", data))
+        return numeric_response_complete(data)
     if protocol == "imap":
-        return bool(re.search(rb"(?im)^a00[12] (?:OK|NO|BAD)[^\r\n]*\r?\n", data))
+        return imap_response_complete(data, b"a001") or imap_response_complete(data, b"a002")
     if protocol == "pop3":
-        return data.endswith(b"\r\n.\r\n") or data.startswith(b"-ERR") and data.endswith(b"\r\n")
-    return data.endswith(b"\r\n")
+        return pop3_capabilities_complete(data)
+    return b"\n" in data
 
 
 _protocol_response_complete = response_complete

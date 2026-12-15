@@ -6,7 +6,7 @@ Hylianscan is a Python CLI for authorized TCP reconnaissance, protocol evidence 
 
 - Read the affected implementation, callers, and tests before editing. Fix shared causes where callers converge.
 - Reuse existing helpers and the Python standard library before adding dependencies or abstractions. Runtime dependencies are currently empty and checked by packaging tests.
-- Preserve Python 3.10+ runtime compatibility, source execution, and the installed `hylianscan` entry point. Use Python 3.12 for the full test suite, matching CI; packaging tests import `tomllib`.
+- Preserve Python 3.10+ runtime compatibility, source execution, and the installed `hylianscan` entry point. Use Python 3.12+ for the full test suite, matching CI (`tomllib` is standard library in Python 3.11+; `test_packaging.py` parses `pyproject.toml` directly on 3.10).
 - Preserve Linux/Kali behavior and existing Windows terminal/path fallbacks. Use `pathlib` and the current terminal helpers for portable changes.
 - Check `git status --short` first; preserve unrelated edits and existing reports. Keep generated output, credentials, and private workspace material out of commits.
 - When documentation and implementation disagree, inspect tests and report the discrepancy. Historical entries in `docs/TODO.md` and `versions/` are not current feature requirements.
@@ -16,12 +16,13 @@ Hylianscan is a Python CLI for authorized TCP reconnaissance, protocol evidence 
 | Location | Responsibility |
 | --- | --- |
 | `hylianscan.py` | Coordinate execution modes, callbacks, enrichment, and reporting |
-| `core/cli.py` | Parse arguments, validate options, and resolve effective configuration |
+| `core/cli.py`, `core/info_commands.py` | Parse arguments, validate options, resolve effective configuration, and format listings |
 | `core/*display.py`, `core/panel.py`, `core/terminal.py` | Terminal presentation and quiet-mode behavior |
-| `modules/target.py`, `modules/ports.py`, `modules/port_profiles.py`, `modules/scan_stance.py` | Target handling, port selection, and scan defaults |
-| `modules/tcp_scanner.py`, `modules/rate_limiter.py` | TCP discovery, service probing, and connection pacing |
+| `modules/target.py`, `modules/ports.py`, `modules/port_profiles.py`, `modules/scan_profiles.py`, `modules/scan_stance.py` | Target handling, port selection, and scan defaults |
+| `modules/tcp_scanner.py`, `modules/host_discovery.py`, `modules/rate_limiter.py` | TCP/host discovery, service probing, and connection pacing |
+| `modules/recommender.py` | Post-scan follow-up suggestions, OPSEC labels, and local tool availability |
 | `modules/banner_grabber.py`, `modules/probes/` | Public probe dispatch, registry, and protocol handlers |
-| `modules/subdomain.py`, `modules/nmap_runner.py` | External provider execution |
+| `modules/subdomain.py`, `modules/provider_compatibility.py`, `modules/httpx_runner.py`, `modules/nmap_runner.py` | External provider policy and execution |
 | `modules/nmap_xml.py`, `modules/nmap_enrichment.py` | Imported Nmap evidence and enrichment results |
 | `modules/http_*.py`, `modules/tls_analysis.py` | HTTP parsing/filtering and evidence interpretation |
 | `modules/json_exporter.py`, `core/output.py` | JSON contracts, output paths, and report persistence |
@@ -46,6 +47,9 @@ These are current contracts. Change them deliberately only when the task calls f
 - Quiet mode suppresses decorative output and live callbacks. Keep saved TXT free of ANSI escapes and JSON independent of terminal formatting. Preserve HTTP response lines until parsing finishes; HTTP security observations require a complete valid head and expose `http.security.applicable`.
 - Normal TCP output identifies native discovery and probing, shows native status before optional enrichment, and displays the concrete scope for each sequential Nmap address. Normal reports use terminal-width-aware 72-hyphen separators; quiet reports omit them.
 - Human-readable TCP reports separate finished connection attempts from unknown port states and list each open address/port endpoint. Native service hints and protocol evidence remain in requested JSON; optional Nmap evidence has its own compact section. TLS metadata and analysis appear only in requested JSON, not terminal/TXT.
+- Phase-2 service probing is requested by need, not by default: `--json-output`, `-mc`, `--export-urls`, `--recommender`, `--verbose`, or an explicit `--http-probing` starts it. Report/evidence triggers and explicit flags only; a scan profile's HTTP-probing default changes what runs inside that phase but must not start it on its own, because profiles must not silently increase traffic.
+- `-r/--recommender` prints OPSEC-labeled follow-up suggestions after the native report and never executes them. It does not change TCP JSON schema v2. Single-target runs with a reserved workspace also save `next_steps.md`; batch `-iL` runs only print. Recommendations are guidance, not scan evidence.
+- `modules/internetdb.py`, `modules/diff_engine.py`, `modules/katana_runner.py`, and `modules/probes/ntlm.py` are module-level APIs with offline tests but no CLI flags and no automatic execution. Do not describe them as shipped scan features; wiring one requires option validation, help/README updates, and regression checks.
 
 ## Extending probes and external tools
 

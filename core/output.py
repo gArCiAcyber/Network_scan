@@ -1,6 +1,6 @@
 """Output path resolution and report persistence helpers."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from datetime import datetime, timezone
 from itertools import count
 import os
@@ -19,6 +19,7 @@ SUBDOMAIN_REPORT_FILENAME = "subdomains.txt"
 SUBDOMAIN_JSON_FILENAME = "subdomains.json"
 NMAP_IMPORT_REPORT_FILENAME = "nmap_import_report.txt"
 NMAP_IMPORT_JSON_FILENAME = "nmap_import_results.json"
+LIVE_URLS_FILENAME = "live_urls.txt"
 ANSI_ESCAPE_PATTERN = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 
 
@@ -108,13 +109,16 @@ def is_default_tcp_text_output_request(output_value: str | None) -> bool:
     return output_value == ""
 
 
-def resolve_explicit_text_output_path(output_value: str) -> Path:
+def resolve_explicit_text_output_path(
+    output_value: str,
+    option_name: str = "--output",
+) -> Path:
     """Resolve an explicit TXT filename without changing its directory or name."""
     if output_value.endswith(("/", "\\")):
-        raise ValueError("--output expects a file path, not a directory.")
+        raise ValueError(f"{option_name} expects a file path, not a directory.")
     output_path = Path(output_value).expanduser()
     if output_path.is_dir():
-        raise ValueError("--output expects a file path, not a directory.")
+        raise ValueError(f"{option_name} expects a file path, not a directory.")
     return output_path if output_path.is_absolute() else Path.cwd() / output_path
 
 
@@ -123,25 +127,50 @@ def is_default_tcp_json_output_request(output_value: str | None) -> bool:
     return output_value in ("", DEFAULT_TCP_JSON_ARGUMENT)
 
 
+def resolve_explicit_json_output_path(output_value: str) -> Path:
+    """Resolve an explicit JSON output path, keeping bare names inside output/."""
+    if output_value.endswith(("/", "\\")) or not output_value.strip():
+        raise ValueError("--json-output expects a file path, not a directory.")
+    raw_expanded = Path(output_value).expanduser()
+    if raw_expanded.is_dir():
+        raise ValueError("--json-output expects a file path, not a directory.")
+    has_explicit_dir = (
+        raw_expanded.is_absolute()
+        or "/" in output_value
+        or "\\" in output_value
+        or raw_expanded.parent != Path(".")
+    )
+    if raw_expanded.suffix.lower() != ".json":
+        raw_expanded = raw_expanded.with_name(f"{raw_expanded.name}.json")
+    if has_explicit_dir:
+        return raw_expanded if raw_expanded.is_absolute() else Path.cwd() / raw_expanded
+    return resolve_output_dir() / raw_expanded.name
+
+
 def should_create_tcp_output_workspace(
     output_value: str | None,
     json_output_value: str | None,
+    export_urls_value: str | None = None,
 ) -> bool:
     """Return True when TCP output should use a timestamped workspace."""
-    return is_default_tcp_text_output_request(
-        output_value
-    ) or is_default_tcp_json_output_request(json_output_value)
+    return (
+        is_default_tcp_text_output_request(output_value)
+        or is_default_tcp_json_output_request(json_output_value)
+        or export_urls_value == ""
+    )
 
 
 def should_create_passive_output_workspace(
     output_value: str | None,
     json_output_value: str | None,
+    export_urls_value: str | None = None,
 ) -> bool:
     """Return True when passive output should use a timestamped workspace."""
     return (
         output_value is None
         or is_default_tcp_text_output_request(output_value)
         or is_default_tcp_json_output_request(json_output_value)
+        or export_urls_value == ""
     )
 
 
@@ -165,41 +194,32 @@ def resolve_json_output_path(
     output_value: str | None,
     workspace_dir: Path | None = None,
 ) -> Path | None:
-    """Resolve a TCP JSON output filename inside the local output directory."""
+    """Resolve a TCP JSON output path, honoring explicit directories."""
     if output_value is None:
         return None
 
-    if workspace_dir is not None and is_default_tcp_json_output_request(output_value):
-        return workspace_dir / TCP_JSON_FILENAME
+    if is_default_tcp_json_output_request(output_value):
+        if workspace_dir is not None:
+            return workspace_dir / TCP_JSON_FILENAME
+        return resolve_output_dir() / DEFAULT_TCP_JSON_ARGUMENT
 
-    safe_filename = Path(output_value).name or DEFAULT_TCP_JSON_ARGUMENT
-
-    if Path(safe_filename).suffix.lower() != ".json":
-        safe_filename = f"{safe_filename}.json"
-
-    return resolve_output_dir() / safe_filename
+    return resolve_explicit_json_output_path(output_value)
 
 
 def resolve_subdomain_json_output_path(
     output_value: str | None,
     workspace_dir: Path | None = None,
 ) -> Path | None:
-    """Resolve a passive subdomain JSON output filename inside output/."""
+    """Resolve a passive subdomain JSON output path, honoring explicit directories."""
     if output_value is None:
         return None
 
-    if workspace_dir is not None and is_default_tcp_json_output_request(output_value):
-        return workspace_dir / SUBDOMAIN_JSON_FILENAME
+    if is_default_tcp_json_output_request(output_value):
+        if workspace_dir is not None:
+            return workspace_dir / SUBDOMAIN_JSON_FILENAME
+        return resolve_output_dir() / "hylianscan_subdomains.json"
 
-    safe_filename = Path(output_value).name or "hylianscan_subdomains.json"
-
-    if safe_filename == DEFAULT_TCP_JSON_ARGUMENT:
-        safe_filename = "hylianscan_subdomains.json"
-
-    if Path(safe_filename).suffix.lower() != ".json":
-        safe_filename = f"{safe_filename}.json"
-
-    return resolve_output_dir() / safe_filename
+    return resolve_explicit_json_output_path(output_value)
 
 
 def resolve_subdomain_output_path(
@@ -235,15 +255,10 @@ def resolve_nmap_import_json_output_path(output_value: str | None) -> Path | Non
     if output_value is None:
         return None
 
-    safe_filename = Path(output_value).name or NMAP_IMPORT_JSON_FILENAME
+    if is_default_tcp_json_output_request(output_value):
+        return resolve_output_dir() / NMAP_IMPORT_JSON_FILENAME
 
-    if safe_filename == DEFAULT_TCP_JSON_ARGUMENT:
-        safe_filename = NMAP_IMPORT_JSON_FILENAME
-
-    if Path(safe_filename).suffix.lower() != ".json":
-        safe_filename = f"{safe_filename}.json"
-
-    return resolve_output_dir() / safe_filename
+    return resolve_explicit_json_output_path(output_value)
 
 
 def save_report(report_text: str, output_path: Path | None) -> None:
@@ -264,3 +279,34 @@ def save_subdomain_results(subdomains: list[str], output_path: Path) -> None:
 def resolve_subdomain_candidates_path(output_path: Path) -> Path:
     """Keep discovery evidence beside the final DNS-confirmed report."""
     return output_path.with_name(f"{output_path.stem}_candidates.txt")
+
+
+def resolve_export_urls_path(
+    export_value: str | None,
+    workspace_dir: Path | None = None,
+) -> Path | None:
+    """Resolve the optional pipeline-ready live URLs file path."""
+    if export_value is None:
+        return None
+    if export_value == "":
+        return (
+            workspace_dir / LIVE_URLS_FILENAME
+            if workspace_dir is not None
+            else resolve_output_dir() / LIVE_URLS_FILENAME
+        )
+    return resolve_explicit_text_output_path(export_value, option_name="--export-urls")
+
+
+def save_live_urls(urls: Iterable[str], output_path: Path | None) -> list[str]:
+    """Persist deduplicated, sanitized HTTP/HTTPS URLs one per line."""
+    clean_urls = sorted(
+        {
+            escape_controls(ANSI_ESCAPE_PATTERN.sub("", url.strip()))
+            for url in urls
+            if isinstance(url, str) and url.strip()
+        }
+    )
+    if output_path is not None:
+        payload = ("\n".join(clean_urls) + "\n") if clean_urls else ""
+        atomic_write_text(output_path, payload)
+    return clean_urls

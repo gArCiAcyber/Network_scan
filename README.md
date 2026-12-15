@@ -160,10 +160,15 @@ HTTP filter.
 
 Normal and quiet output retain the same evidence; quiet output omits decorative
 titles, separators, and live activity. Normal reports use 72-hyphen separators,
-shortened to fit narrow terminals. Long lines wrap to the terminal width. Service names,
-HTTP responses, banners, probe details, and TLS evidence remain in JSON rather than
-the compact native endpoint list. Request `--json-output` to save them. See [the reporting review](docs/reporting_review.md) for the
-reference-tool comparison and field-by-field decisions.
+shortened to fit narrow terminals. Long lines wrap to the terminal width. By default,
+service names, HTTP responses, banners, probe details, and TLS evidence remain in JSON
+rather than the compact native endpoint list. Phase-2 service probing runs only when a
+result needs it: `--json-output`, `-mc`, `--export-urls`, `--recommender`, `--verbose`,
+or an explicit `--http-probing`. Without one of them, probing is skipped to halve TCP
+connections on open ports. Pass `--verbose` in TCP mode for a compact one-line factual
+observation per open port, or `--json-output` for full structured evidence.
+See [the reporting review](docs/reporting_review.md) for the reference-tool comparison
+and field-by-field decisions.
 
 During TCP discovery, a bright green sword fills as connection attempts finish:
 
@@ -199,9 +204,12 @@ python3 hylianscan.py -u scanme.nmap.org -p 22,80,443 -o --json-output
 * Multi-threaded TCP scanning.
 * Optional pacing with `--max-rate`.
 * `--timeout` limits individual socket operations; timed-out port scans are partial, while timed-out TCP host discovery leaves addresses unconfirmed. `--probe-timeout` limits a service probe to 10 seconds by default. `--resolve-timeout` optionally bounds DNS resolution, including reverse lookups. Neither option controls Nmap or passive providers.
-* Protocol-aware probes for common services.
+* Protocol-aware probes for common services (HTTP/HTTPS with automatic `GET /` header fallback on `405`/`501`, SMTP, IMAP, POP3, FTP, LDAP `389`, MySQL `3306` handshake decoding, and PostgreSQL `5432` `SSLRequest`).
+* Multi-target sequential TCP scanning from a host/subdomain file with `-iL` / `--input-list`.
+* Pipeline-ready live HTTP/HTTPS URL export (`live_urls.txt` or `--export-urls PATH`) for downstream tools such as `nuclei` or `ffuf`.
+* Post-scan follow-up suggestions with `-r` / `--recommender`: OPSEC-labeled commands that are printed and saved, never executed.
 * HTTP status, header, content-type, and URL hints.
-* STARTTLS/STLS/AUTH TLS upgrade checks for supported services.
+* STARTTLS/STLS/AUTH TLS/SSLRequest upgrade checks for SMTP, IMAP, POP3, FTP, LDAP, and PostgreSQL.
 * Fragmented upgrade responses are read to their protocol terminator within the response timeout and 64 KiB limit.
 * TLS certificate metadata for implicit TLS services.
 * Passive banner fallback for unknown services.
@@ -289,6 +297,21 @@ For the optional Nmap service scan, install Nmap separately and keep it availabl
 
 ## 🤔 TCP Usage
 
+Add `-r` / `--recommender` to generate suggested follow-up commands from TCP
+findings, with OPSEC labels and local tool availability. Suggestions are printed;
+Hylianscan does not execute them. Port combinations indicate possible host roles,
+not confirmed service identities. Review each command and its scope before use.
+
+```bash
+hylianscan 127.0.0.1 -p 22,80,443 -r -o --json-output
+```
+
+When the scan reserves an output workspace, single-target recommendations are
+also saved as `next_steps.md`. Quiet output omits ANSI colors. Existing TCP JSON
+schema v2 remains unchanged; recommendations are separate from scan evidence.
+InternetDB, report diff, Katana and NTLM helpers currently have module APIs only;
+they are not exposed as CLI options or automatically executed probes.
+
 ```bash
 # Basic scan
 python3 hylianscan.py scanme.nmap.org
@@ -311,6 +334,12 @@ python3 hylianscan.py -u example.com --host-discovery tcp -p 80,443
 
 # Bound name resolution and service collection separately
 python3 hylianscan.py -u example.com -p 80,443 --resolve-timeout 5 --probe-timeout 8
+
+# Show compact factual probe observations in terminal/TXT and export live web URLs
+python3 hylianscan.py example.com --profile web --verbose --export-urls live_urls.txt
+
+# Scan a newline-delimited list of subdomains or hosts sequentially
+python3 hylianscan.py -iL subdomains.txt --profile web -o --json-output
 ```
 
 The startup summary shows resolved addresses, ports selected per address, workers,
@@ -400,6 +429,12 @@ python3 hylianscan.py example.test --subfinder --amass --httpx -o --json-output
 
 # Use an explicit HTTPx executable
 python3 hylianscan.py example.test --subfinder --httpx --httpx-path /usr/local/bin/httpx --json-output
+
+# Optional native wildcard DNS filtering without requiring DNSx
+python3 hylianscan.py example.com --subfinder --wildcard-check --json-output
+
+# Probe passive discoveries with HTTPx (with bounded timeout) and export live URLs
+python3 hylianscan.py example.test --subfinder --httpx --httpx-timeout 120 --export-urls live_urls.txt
 ```
 
 DNSx uses both A and AAAA records by default. Use `--ipv4` for A records only or `--ipv6` for AAAA records only. DNSx confirms address records; it does not prove that an application service is reachable.
@@ -437,11 +472,11 @@ The import currently supports a single up host and open TCP ports from the XML f
 
 Use one profile to select the port scope and operational defaults together.
 
-| Profile    | Ports                     | Workers | Timeout | Max rate  | Discovery           | HTTP probing |
-| ---------- | ------------------------- | ------- | ------- | --------- | ------------------- | ------------ |
-| `quick`    | Common (`quick`)          | 50      | 0.75s   | Unlimited | Disabled by default | Disabled     |
-| `web`      | Web (`web`)               | 50      | 1.00s   | Unlimited | Disabled by default | Enabled      |
-| `cautious` | Selected common (`quick`) | 10      | 2.00s   | 10/s      | Optional            | Enabled      |
+| Profile    | Ports                     | Workers | Timeout | Max rate  | Discovery                             | HTTP probing (Phase 2) |
+| ---------- | ------------------------- | ------- | ------- | --------- | ------------------------------------- | ------------ |
+| `quick`    | Common (`quick`)          | 50      | 0.75s   | Unlimited | Disabled (`--host-discovery` opt-in)  | Disabled     |
+| `web`      | Web (`web`)               | 50      | 1.00s   | Unlimited | Disabled (`--host-discovery` opt-in)  | Enabled      |
+| `cautious` | Selected common (`quick`) | 10      | 2.00s   | 10/s      | Disabled (`--host-discovery` opt-in)  | Enabled      |
 
 ```bash
 python3 hylianscan.py --list-profiles
@@ -451,6 +486,8 @@ python3 hylianscan.py scanme.nmap.org --profile cautious --host-discovery tcp
 ```
 
 Explicit port, stance, thread, timeout, rate, discovery, and HTTP-probing flags override the corresponding profile defaults.
+A profile's HTTP-probing setting applies inside Phase-2 service probing, which starts
+from the report/evidence triggers listed in the TCP section above.
 
 ---
 
@@ -525,7 +562,7 @@ nmap_import_results.json
 
 TXT output is designed for quick reading.
 JSON output is designed for automation, parsing, evidence tracking, and later tooling. Passive JSON reports use one line without indentation; their schema and values are unchanged.
-Bare `-o` uses each mode's default TXT path, and `-o PATH` selects that exact file. TXT and JSON paths must resolve to different files. Each file is replaced atomically after it has been written; the two files are not a single transaction. Matching `scan.run_id` values identify a report pair.
+Bare `-o` uses each mode's default TXT path, and `-o PATH` selects that exact file. For `--json-output`, bare filenames (for example `--json-output custom`) save inside `output/custom.json`, whereas explicit relative or absolute directory paths (for example `--json-output reports/custom.json`) preserve the requested directory just like `-o`. TXT, JSON, and `--export-urls` paths must resolve to different files. Each file is replaced atomically after it has been written; the files are not a single transaction. Matching `scan.run_id` values identify a report pair.
 
 TCP JSON schema version 2 adds run status, exact port scope, connection outcomes, probe status, IPv6 scope IDs, raw collected response bytes in base64, and Nmap execution evidence. HTTP security-header absence is reported only for complete HTTP response headers. Service names derived from port numbers are labeled as hints. The schema is unchanged by the presentation refactor: `scan.status = partial` can mean that all attempts finished but some states remain unknown; read it alongside `connection_attempts_completed` and `connection_outcomes`.
 

@@ -5,6 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from modules.nmap_runner import (
+    NmapExecutionError,
     build_nmap_service_version_command,
     normalize_nmap_ports,
     run_nmap_service_version_scan,
@@ -173,6 +174,17 @@ class NmapRunnerTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "malformed XML"):
                 run_nmap_service_version_scan("example.com", [80])
+
+    def test_runner_preserves_command_on_launch_oserror(self) -> None:
+        with patch(
+            "modules.nmap_runner.subprocess.run",
+            side_effect=PermissionError("permission denied"),
+        ):
+            with self.assertRaises(NmapExecutionError) as context:
+                run_nmap_service_version_scan("127.0.0.1", [22])
+
+        self.assertIn("Unable to start Nmap", str(context.exception))
+        self.assertEqual(context.exception.execution["command"][0], "nmap")
 
 
 if __name__ == "__main__":

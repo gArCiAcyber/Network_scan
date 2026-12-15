@@ -147,7 +147,7 @@ capabilities, or `supported_majors` remain deliberate manual registry changes.
 
 ### Local maintenance commands
 
-From the repository root, with Python 3.12:
+From the repository root, with Python 3.12+:
 
 ```sh
 python scripts/provider_updates.py monitor --output /path/to/provider-updates.json

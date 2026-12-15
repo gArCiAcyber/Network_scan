@@ -949,6 +949,37 @@ class PassiveProviderExecutableTests(unittest.TestCase):
             with patch.dict(os.environ, {"AMASS_CONFIG": str(config)}), \
                     self.assertRaisesRegex(ValueError, "external engine or database"):
                 _amass_v5_config()
+            with patch.dict(os.environ, {"AMASS_CONFIG": str(Path(directory) / "missing.yaml")}), \
+                    self.assertRaisesRegex(ValueError, "was not found"):
+                _amass_v5_config()
+            env_without_config = {k: v for k, v in os.environ.items() if k != "AMASS_CONFIG"}
+            env_without_config["APPDATA" if os.name == "nt" else "XDG_CONFIG_HOME"] = str(Path(directory) / "empty_home")
+            with patch.dict(os.environ, env_without_config, clear=True):
+                self.assertIsNone(_amass_v5_config())
+
+    def test_amass_v5_omits_config_flag_when_no_default_config_exists(self) -> None:
+        from modules.subdomain import _run_amass_v5
+
+        engine = unittest.mock.Mock()
+        engine.poll.return_value = None
+        seen_commands: list[list[str]] = []
+
+        def provider(domain, label, command, **kwargs):
+            seen_commands.append(command)
+            return ProviderRunResult(["api.example.com"], "completed", 0)
+
+        with (
+            patch("modules.subdomain._amass_engine_ready", side_effect=[False, True]),
+            patch("modules.subdomain._amass_v5_config", return_value=None),
+            patch("modules.subdomain.subprocess.Popen", return_value=engine),
+            patch("modules.subdomain.run_passive_provider", side_effect=provider),
+            patch("modules.subdomain.stop_provider"),
+        ):
+            result = _run_amass_v5("example.com", "amass", 2, None)
+
+        self.assertEqual(result.status, "completed")
+        self.assertEqual(len(seen_commands), 2)
+        self.assertTrue(all("-config" not in cmd for cmd in seen_commands))
 
     def test_amass_v5_queries_partial_graph_after_timeout(self) -> None:
         from modules.subdomain import _run_amass_v5

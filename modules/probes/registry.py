@@ -27,6 +27,9 @@ FTP_PORTS = {21, 2121}
 FTPS_PORTS = {990}
 IMAP_PORTS = {143}
 POP3_PORTS = {110}
+LDAP_PORTS = {389}
+MYSQL_PORTS = {3306}
+POSTGRES_PORTS = {5432}
 TLS_METADATA_PORTS = {443, 465, 636, 2053, 2083, 2087, 2096, 8443, 989, 990, 993, 995}
 TLS_BEHAVIOR_NONE = "none"
 TLS_BEHAVIOR_PROTOCOL = "protocol"
@@ -38,11 +41,15 @@ TRANSPORT_SECURITY_IMPLICIT_TLS = "implicit_tls"
 TRANSPORT_SECURITY_STARTTLS = "starttls"
 TRANSPORT_SECURITY_UNKNOWN = "unknown"
 PROBE_METHOD_HTTP_HEAD = "http_head"
+PROBE_METHOD_HTTP_GET_FALLBACK = "http_get_fallback"
 PROBE_METHOD_SMTP_EHLO = "smtp_ehlo"
 PROBE_METHOD_IMAP_STARTTLS = "imap_starttls"
 PROBE_METHOD_POP3_STLS = "pop3_stls"
+PROBE_METHOD_LDAP_STARTTLS = "ldap_starttls"
 PROBE_METHOD_FTP_AUTH_TLS = "ftp_auth_tls"
 PROBE_METHOD_FTP_SYST = "ftp_syst"
+PROBE_METHOD_MYSQL_HANDSHAKE = "mysql_handshake"
+PROBE_METHOD_POSTGRES_SSLREQUEST = "postgres_sslrequest"
 PROBE_METHOD_TLS_HANDSHAKE = "tls_handshake"
 PROBE_METHOD_PASSIVE_BANNER = "passive_banner"
 
@@ -124,6 +131,26 @@ PROTOCOL_PROBE_REGISTRY = (
         probe_payload=b"SYST\r\n",
         transport_security=TRANSPORT_SECURITY_IMPLICIT_TLS,
         probe_method=PROBE_METHOD_FTP_SYST,
+    ),
+    ProtocolProbe(
+        protocol_name="ldap",
+        ports=frozenset(LDAP_PORTS),
+        handler_name="grab_ldap_starttls_banner",
+        tls_behavior=TLS_BEHAVIOR_STARTTLS,
+        probe_method=PROBE_METHOD_LDAP_STARTTLS,
+    ),
+    ProtocolProbe(
+        protocol_name="mysql",
+        ports=frozenset(MYSQL_PORTS),
+        handler_name="grab_mysql_banner",
+        probe_method=PROBE_METHOD_MYSQL_HANDSHAKE,
+    ),
+    ProtocolProbe(
+        protocol_name="postgresql",
+        ports=frozenset(POSTGRES_PORTS),
+        handler_name="grab_postgres_ssl_banner",
+        tls_behavior=TLS_BEHAVIOR_STARTTLS,
+        probe_method=PROBE_METHOD_POSTGRES_SSLREQUEST,
     ),
     ProtocolProbe(
         protocol_name="generic_tls_metadata",

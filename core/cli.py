@@ -2,6 +2,7 @@
 
 import argparse
 import math
+from pathlib import Path
 
 from core.version import APP_NAME, APP_VERSION
 from modules.ports import TOP_400_TCP_PORTS
@@ -144,6 +145,16 @@ def parse_arguments() -> argparse.Namespace:
             "hostname, or domain name."
         ),
     )
+    target_group.add_argument(
+        "-iL",
+        "--input-list",
+        dest="input_list",
+        metavar="FILE",
+        help=(
+            "Read newline-delimited target hosts or IPs from FILE for sequential "
+            "TCP scanning (ignores blank lines and # comments)."
+        ),
+    )
     scan_scope_group.add_argument(
         "-p",
         "--ports",
@@ -242,7 +253,8 @@ def parse_arguments() -> argparse.Namespace:
     )
     for option, provider in (("--subfinder-timeout", "Subfinder"),
                              ("--amass-timeout", "Amass"),
-                             ("--dnsx-process-timeout", "DNSx")):
+                             ("--dnsx-process-timeout", "DNSx"),
+                             ("--httpx-timeout", "HTTPx")):
         performance_group.add_argument(
             option, type=float, metavar="SEC",
             help=f"Optional {provider} process limit in seconds (default: no limit), plus bounded cleanup.",
@@ -257,6 +269,11 @@ def parse_arguments() -> argparse.Namespace:
         "--dnsx-auto-wildcard",
         action="store_true",
         help="Enable DNSx automatic wildcard filtering.",
+    )
+    passive_group.add_argument(
+        "--wildcard-check",
+        action="store_true",
+        help="Probe synthetic labels via native DNS to detect and filter wildcard subdomain answers.",
     )
     output_group.add_argument(
         "--dnsx-json",
@@ -342,14 +359,30 @@ def parse_arguments() -> argparse.Namespace:
         help="Save structured results as JSON, including collected TCP TLS evidence omitted from terminal/TXT.",
     )
     output_group.add_argument(
+        "--export-urls",
+        nargs="?",
+        const="",
+        metavar="PATH",
+        help=(
+            "Export deduplicated live HTTP/HTTPS URLs (one per line) for downstream "
+            "pipelines; defaults to live_urls.txt."
+        ),
+    )
+    output_group.add_argument(
         "--quiet",
         action="store_true",
         help="Reduce terminal output for scripting and automation.",
     )
+    scan_behavior_group.add_argument(
+        "-r",
+        "--recommender",
+        action="store_true",
+        help="After scanning, suggest prioritized recon tools based on discovered services and evidence.",
+    )
     output_group.add_argument(
         "--verbose",
         action="store_true",
-        help="Show found subdomains as green clickable hostnames.",
+        help="Show live passive subdomains or compact factual TCP probe evidence in terminal/TXT.",
     )
     output_group.add_argument(
         "--debug",
@@ -370,6 +403,10 @@ def parse_arguments() -> argparse.Namespace:
             if args.target and args.target_url:
                 raise ValueError(
                     "Provide the target either positionally or with -u/--url, not both."
+                )
+            if getattr(args, "input_list", None) and (args.target or args.target_url):
+                raise ValueError(
+                    "Provide a single target (TARGET or -u/--url) or -iL/--input-list, not both."
                 )
             args.target = args.target_url or args.target
         else:
@@ -395,21 +432,63 @@ def is_nmap_xml_import_command(args: argparse.Namespace) -> bool:
 
 
 def resolve_target_argument(args: argparse.Namespace) -> str:
-    """Resolve exactly one positional or explicit CLI target."""
+    """Resolve exactly one positional, -u/--url, or -iL/--input-list target source."""
     positional_target = getattr(args, "target", None)
     explicit_target = getattr(args, "target_url", None)
+    input_list = getattr(args, "input_list", None)
 
     if positional_target and explicit_target:
         raise ValueError(
             "Provide the target either positionally or with -u/--url, not both."
         )
 
+    if input_list is not None:
+        if positional_target or explicit_target:
+            raise ValueError(
+                "Provide a single target (TARGET or -u/--url) or -iL/--input-list, not both."
+            )
+        if not input_list.strip():
+            raise ValueError("--input-list requires a nonempty file path.")
+        return ""
+
     if not positional_target and not explicit_target:
         raise ValueError(
-            "A target is required. Provide it positionally or with -u/--url."
+            "A target is required. Provide it positionally, with -u/--url, or with -iL/--input-list."
         )
 
     return explicit_target or positional_target
+
+
+def load_target_list(file_path: str) -> list[str]:
+    """Load deduplicated target hosts/IPs from a newline-delimited file."""
+    path = Path(file_path).expanduser()
+    if not path.exists():
+        raise ValueError(f"Target input list does not exist: {path}")
+    if not path.is_file():
+        raise ValueError(f"--input-list expects a file path, not a directory: {path}")
+    try:
+        raw_text = path.read_text(encoding="utf-8")
+    except OSError as error:
+        raise ValueError(f"Unable to read --input-list file {path}: {error}") from error
+
+    targets: list[str] = []
+    seen: set[str] = set()
+    for line_number, raw_line in enumerate(raw_text.splitlines(), start=1):
+        entry = raw_line.strip()
+        if not entry or entry.startswith("#"):
+            continue
+        if any(ord(char) < 33 or ord(char) == 127 for char in entry):
+            raise ValueError(
+                f"Invalid target entry on line {line_number} of {path}: whitespace or control character."
+            )
+        normalized_key = entry.lower()
+        if normalized_key not in seen:
+            seen.add(normalized_key)
+            targets.append(entry)
+
+    if not targets:
+        raise ValueError(f"--input-list file contains no targets: {path}")
+    return targets
 
 
 def validate_port(port: int) -> int:
@@ -659,11 +738,6 @@ def resolve_http_probing(args: argparse.Namespace) -> bool:
     return scan_profile.http_probing if scan_profile else True
 
 
-def has_explicit_stance(args: argparse.Namespace) -> bool:
-    """Return True when the user explicitly selected a TCP scan stance."""
-    return getattr(args, "stance", None) is not None
-
-
 def get_passive_providers(args: argparse.Namespace) -> list[str]:
     """Return the selected passive discovery providers."""
     providers: list[str] = []
@@ -712,10 +786,14 @@ def validate_mode(args: argparse.Namespace) -> None:
     dnsx_timeout = getattr(args, "dnsx_timeout", None)
     dnsx_retry = getattr(args, "dnsx_retry", None)
     dnsx_auto_wildcard = getattr(args, "dnsx_auto_wildcard", False)
+    wildcard_check = getattr(args, "wildcard_check", False)
     dnsx_json = getattr(args, "dnsx_json", False)
     json_output = getattr(args, "json_output", None)
+    export_urls = getattr(args, "export_urls", None)
+    input_list = getattr(args, "input_list", None)
     httpx = getattr(args, "httpx", False)
     httpx_path = getattr(args, "httpx_path", None)
+    httpx_timeout = getattr(args, "httpx_timeout", None)
     host_discovery = getattr(args, "host_discovery", None)
     threads = getattr(args, "threads", None)
     timeout = getattr(args, "timeout", None)
@@ -759,6 +837,25 @@ def validate_mode(args: argparse.Namespace) -> None:
         getattr(args, "subfinder", False) or getattr(args, "amass", False)
     ):
         raise ValueError("Use --dnsx together with --subfinder or --amass.")
+    if wildcard_check and not (
+        getattr(args, "subfinder", False) or getattr(args, "amass", False)
+    ):
+        raise ValueError("Use --wildcard-check together with --subfinder or --amass.")
+    recommender = getattr(args, "recommender", False)
+    if recommender:
+        if nmap_xml:
+            raise ValueError("Use -r/--recommender with TCP scanning, not --nmap-xml import.")
+        if passive_providers:
+            raise ValueError("Use -r/--recommender with TCP scanning, not passive discovery.")
+    if input_list is not None and (passive_providers or httpx or wildcard_check or nmap_xml):
+        raise ValueError("Use -iL/--input-list only with native TCP scanning.")
+    if export_urls is not None:
+        if nmap_xml:
+            raise ValueError("Use --export-urls with TCP scanning or passive --httpx, not --nmap-xml.")
+        if passive_providers and not httpx:
+            raise ValueError("In passive discovery mode, use --export-urls together with --httpx.")
+        if not passive_providers and not resolve_http_probing(args):
+            raise ValueError("Use --export-urls only when HTTP probing is enabled.")
 
     dnsx_specific_options = (
         ("--dnsx-path", dnsx_path is not None),
@@ -799,6 +896,11 @@ def validate_mode(args: argparse.Namespace) -> None:
 
     if httpx_path is not None and not httpx:
         raise ValueError("Use --httpx-path only together with --httpx.")
+    if httpx_timeout is not None:
+        if not httpx:
+            raise ValueError("Use --httpx-timeout only together with --httpx.")
+        if not math.isfinite(httpx_timeout) or httpx_timeout <= 0:
+            raise ValueError("--httpx-timeout must be a finite positive number.")
 
     if httpx and not passive_providers:
         raise ValueError("Use --httpx with --subfinder and/or --amass.")
@@ -809,8 +911,10 @@ def validate_mode(args: argparse.Namespace) -> None:
             or subfinder_path
             or amass_path
             or dnsx_path
+            or wildcard_check
             or httpx
             or httpx_path
+            or httpx_timeout is not None
         )
 
         if nmap_xml:
@@ -825,8 +929,10 @@ def validate_mode(args: argparse.Namespace) -> None:
             or subfinder_path
             or amass_path
             or dnsx_path
+            or wildcard_check
             or httpx
             or httpx_path
+            or httpx_timeout is not None
         )
         tcp_flags = any(value is not None for value in (
             ports, top_ports, port_profile, scan_profile, match_code,
@@ -862,16 +968,6 @@ def validate_mode(args: argparse.Namespace) -> None:
 
     if match_code is not None and not resolve_http_probing(args):
         raise ValueError("Use --match-code only when HTTP probing is enabled.")
-
-
-def resolve_port_profile_label(args: argparse.Namespace) -> str | None:
-    """Return the selected port profile display label, if any."""
-    port_profile = getattr(args, "port_profile", None)
-
-    if not port_profile:
-        return None
-
-    return format_port_profile_label(port_profile)
 
 
 def is_quiet_mode(args: argparse.Namespace) -> bool:

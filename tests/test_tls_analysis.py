@@ -105,7 +105,7 @@ class TLSAnalysisTests(unittest.TestCase):
         self.assertTrue(analysis["hostname_mismatch"])
         self.assertEqual(analysis["severity"], "high")
         self.assertEqual(analysis["reasons"][0]["id"], "hostname_mismatch")
-        self.assertEqual(analysis["reasons"][0]["severity"], "medium")
+        self.assertEqual(analysis["reasons"][0]["severity"], "high")
 
     def test_low_risk_certificate_has_no_reasons(self) -> None:
         metadata = build_tls_metadata(

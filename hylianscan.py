@@ -16,6 +16,7 @@ from core.cli import (
     is_quiet_mode,
     is_information_command,
     is_nmap_xml_import_command,
+    load_target_list,
     parse_arguments,
     parse_match_codes,
     parse_ports_list,
@@ -35,6 +36,7 @@ from core.colors import (
 from core.info_commands import build_information_command_output
 from core.nmap_live_display import NmapServiceScanDisplay
 from core.output import (
+    resolve_export_urls_path,
     resolve_output_workspace,
     validate_output_destinations,
     resolve_json_output_path,
@@ -44,6 +46,7 @@ from core.output import (
     resolve_subdomain_json_output_path,
     resolve_subdomain_output_path,
     resolve_subdomain_candidates_path,
+    save_live_urls,
     save_report,
     save_subdomain_results,
     should_create_passive_output_workspace,
@@ -71,6 +74,7 @@ from core.terminal import (
     wrap_report,
 )
 from modules.json_exporter import (
+    write_multi_tcp_json_report,
     write_nmap_xml_import_json_report,
     write_subdomain_json_report,
     write_tcp_json_report,
@@ -81,6 +85,7 @@ from modules.http_filter import (
 )
 from modules.host_discovery import HostDiscoveryResult, discover_hosts
 from modules.httpx_runner import (
+    HttpxInterrupted,
     HttpxResult,
     build_skipped_httpx_result,
     format_httpx_summary,
@@ -99,63 +104,50 @@ from modules.nmap_xml import (
     format_nmap_xml_import_summary,
     parse_single_host_nmap_xml_file,
 )
+from modules.probes.registry import HTTPS_PORTS
 from modules.rate_limiter import MaxRatePacer
+from modules.recommender import (
+    build_recommendations,
+    check_tool_availability,
+    format_recommendations,
+    format_recommendations_markdown,
+)
 from modules.scan_stance import ScanStance
 from modules.subdomain import (
     DEFAULT_PROVIDER_TIMEOUT_SECONDS, ProviderInterrupted, ProviderRunResult,
-    inspect_provider_compatibility, resolve_provider_executable,
-    run_amass, run_dnsx, run_subfinder, scoped_subdomain,
+    filter_wildcard_subdomains, inspect_provider_compatibility,
+    resolve_provider_executable, run_amass, run_dnsx, run_subfinder, scoped_subdomain,
 )
-from modules.target import TargetInfo, resolve_target
+from modules.target import TargetInfo, TargetResolutionError, is_ip_address, resolve_target
 from modules.tcp_scanner import ScanResult, scan_tcp_ports
-
-
-def has_scan_config_overrides(args: object) -> bool:
-    """Return True when explicit TCP controls override scan defaults."""
-    return any(
-        getattr(args, attribute, None) is not None
-        for attribute in (
-            "ports",
-            "top_ports",
-            "port_profile",
-            "stance",
-            "threads",
-            "timeout",
-            "max_rate",
-            "host_discovery",
-            "http_probing",
-        )
-    )
-
-
-def format_scan_config_source(
-    has_overrides: bool,
-    scan_profile_name: str | None = None,
-) -> str:
-    """Return a short label explaining how the effective scan config was chosen."""
-    if scan_profile_name and has_overrides:
-        return f"Scan Profile: {scan_profile_name} + User Overrides"
-
-    if scan_profile_name:
-        return f"Scan Profile: {scan_profile_name}"
-
-    if has_overrides:
-        return "User Overrides"
-
-    return "Default Scan Values"
-
-
-def format_max_rate_label(max_rate: float | None) -> str:
-    """Return the display label for optional TCP connection start pacing."""
-    if max_rate is None:
-        return "Unlimited"
-
-    return f"{max_rate:g}/s"
 
 
 def format_match_codes(match_codes: list[int]) -> str:
     """Return a readable HTTP status-code filter label."""
     return ", ".join(str(status_code) for status_code in match_codes)
+
+
+def extract_live_tcp_urls(scan_result: ScanResult) -> list[str]:
+    """Extract confirmed HTTP/HTTPS endpoint URLs from open TCP findings."""
+    urls: set[str] = set()
+    host_value = scan_result.target_host.strip()
+    if is_ip_address(host_value) and ":" in host_value and not host_value.startswith("["):
+        host_label = f"[{host_value}]"
+    else:
+        host_label = host_value
+
+    for finding in scan_result.open_ports:
+        banner = getattr(finding, "banner", None)
+        tls = getattr(finding, "tls", None)
+        has_http = isinstance(banner, str) and banner.lstrip().startswith("HTTP/")
+        has_tls = isinstance(tls, dict) and tls.get("status") == "collected"
+        if not (has_http or (has_tls and finding.port in HTTPS_PORTS)):
+            continue
+        scheme = "https" if (finding.port in HTTPS_PORTS or has_tls) else "http"
+        default_port = 443 if scheme == "https" else 80
+        port_suffix = "" if finding.port == default_port else f":{finding.port}"
+        urls.add(f"{scheme}://{host_label}{port_suffix}")
+    return sorted(urls)
 
 
 def merge_subdomain_results(
@@ -178,9 +170,11 @@ def show_target_orientation(
     port_count: int,
     max_rate: float | None = None,
     nmap_enabled: bool = False,
+    nmap_timeout: float | None = None,
     match_codes: list[int] | None = None,
     host_discovery: str | None = None,
     http_probing: bool = True,
+    service_probing: bool = True,
 ) -> None:
     """Show the selected TCP scope and controls before scanning."""
     label_width = 14
@@ -190,6 +184,11 @@ def show_target_orientation(
         f"{address.address}%{address.scope_id}" if address.scope_id else address.address
         for address in addresses
     )
+    workflow = (
+        "TCP discovery -> Native service probing"
+        if service_probing
+        else "TCP discovery"
+    )
     lines = [
         "[*] Hylianscan TCP Scan",
         f"{'Target':<{label_width}}: {target.target_host}",
@@ -198,10 +197,17 @@ def show_target_orientation(
         f"{'port' if port_count == 1 else 'ports'} per address",
         f"{'Workers':<{label_width}}: {stance.workers}",
         f"{'Socket Timeout':<{label_width}}: {stance.timeout:.2f}s",
-        f"{'Workflow':<{label_width}}: TCP discovery -> Native service probing",
+        f"{'Workflow':<{label_width}}: {workflow}",
     ]
     if nmap_enabled:
-        lines.append(" " * (label_width + 2) + "-> Nmap service/version detection")
+        deadline_note = (
+            f"deadline: {nmap_timeout:g}s"
+            if nmap_timeout is not None
+            else "no deadline; --nmap-timeout SEC"
+        )
+        lines.append(
+            " " * (label_width + 2) + f"-> Nmap service/version detection ({deadline_note})"
+        )
 
     if max_rate is not None:
         lines.append(f"{'Max Rate':<{label_width}}: {max_rate:g} connection starts/s")
@@ -233,6 +239,7 @@ def run_port_scan(
     http_probing: bool = True,
     pacer: MaxRatePacer | None = None,
     probe_timeout: float | None = None,
+    service_probing: bool = True,
 ) -> ScanResult:
     """Run the threaded TCP scanner without embedding TCP logic in the CLI."""
     display = None if quiet else TCPScanDisplay(target, len(ports_to_scan))
@@ -262,6 +269,8 @@ def run_port_scan(
         scanner_arguments["pacer"] = pacer
     if probe_timeout is not None:
         scanner_arguments["probe_timeout"] = probe_timeout
+    if not service_probing:
+        scanner_arguments["service_probing"] = False
 
     if target.addresses:
         scanner_arguments["addresses"] = target.address_records
@@ -317,9 +326,12 @@ def run_passive_subdomain_discovery(
     dnsx_timeout: float | None = None,
     dnsx_retry: int | None = None,
     dnsx_auto_wildcard: bool = False,
+    wildcard_check: bool = False,
     dnsx_json: bool = False,
     httpx_enabled: bool = False,
     httpx_binary: str | None = None,
+    httpx_timeout: float | None = None,
+    export_urls_path: Path | None = None,
     quiet: bool = False,
     provider_timeouts: Mapping[str, float | None] | None = None,
     verbose: bool = False,
@@ -363,6 +375,8 @@ def run_passive_subdomain_discovery(
         for provider in providers
     }
     subdomains: list[str] = []
+    wildcard_filtered: list[str] | None = None
+    wildcard_metadata: dict[str, object] | None = None
     httpx_result: HttpxResult | None = None
     httpx_output_path: Path | None = None
     discovery_providers = [provider for provider in providers if provider != "dnsx"]
@@ -395,13 +409,16 @@ def run_passive_subdomain_discovery(
         if "dnsx" in providers:
             save_subdomain_results(candidates, resolve_subdomain_candidates_path(output_path))
             final = provider_results["dnsx"].subdomains
+        elif wildcard_filtered is not None:
+            save_subdomain_results(candidates, resolve_subdomain_candidates_path(output_path))
+            final = wildcard_filtered
         else:
             final = candidates
         save_subdomain_results(final, output_path)
         if json_output_path is not None:
             write_subdomain_json_report(
                 domain, provider_results, json_output_path, final_subdomains=final,
-                httpx_result=httpx_result,
+                httpx_result=httpx_result, wildcard_filtering=wildcard_metadata,
             )
         diagnostics = [
             f"{name}: {line}" for name, result in provider_results.items()
@@ -440,13 +457,19 @@ def run_passive_subdomain_discovery(
                     live_results=(verbose or debug) and not quiet,
                 )
             elif provider == "amass":
+                known_amass_version = compatibility.get("amass", {}).get("version")
+                amass_kwargs: dict[str, object] = {
+                    "telemetry_callback": telemetry_callback,
+                    "executable_path": executable_paths.get("amass"),
+                    "timeout": timeouts[provider],
+                    "graph_parent": output_path.parent,
+                    "candidate_callback": record_candidate,
+                }
+                if known_amass_version and known_amass_version != "unknown":
+                    amass_kwargs["detected_version"] = known_amass_version
                 provider_results[provider] = run_amass(
                     domain,
-                    telemetry_callback=telemetry_callback,
-                    executable_path=executable_paths.get("amass"),
-                    timeout=timeouts[provider],
-                    graph_parent=output_path.parent,
-                    candidate_callback=record_candidate,
+                    **amass_kwargs,
                 )
 
             if display is not None:
@@ -457,10 +480,28 @@ def run_passive_subdomain_discovery(
 
             subdomains = save_progress()
 
+        if wildcard_check:
+            raw_candidates = [
+                name for name in merge_subdomain_results(provider_results)
+                if scoped_subdomain(name, domain)
+            ]
+            wildcard_filtered, wildcard_metadata = filter_wildcard_subdomains(
+                domain,
+                raw_candidates,
+                address_family=address_family,
+            )
+            subdomains = save_progress()
+
         if "dnsx" in providers:
             provider = "dnsx"
-            candidate_subdomains = [name for name in merge_subdomain_results(provider_results)
-                                    if scoped_subdomain(name, domain)]
+            candidate_subdomains = (
+                list(wildcard_filtered)
+                if wildcard_filtered is not None
+                else [
+                    name for name in merge_subdomain_results(provider_results)
+                    if scoped_subdomain(name, domain)
+                ]
+            )
             if display is not None:
                 display.start_provider(
                     provider, show_stage=verbose or debug,
@@ -506,16 +547,32 @@ def run_passive_subdomain_discovery(
                 display.start_provider("httpx")
 
             try:
-                httpx_arguments = {"scope": domain}
+                httpx_arguments: dict[str, object] = {"scope": domain}
                 if httpx_binary:
                     httpx_arguments["httpx_binary"] = httpx_binary
+                if httpx_timeout is not None:
+                    httpx_arguments["timeout"] = httpx_timeout
                 httpx_result = run_httpx(httpx_targets, **httpx_arguments)
+            except HttpxInterrupted as error:
+                httpx_result = error.result
+                if httpx_result.findings:
+                    httpx_output_path = output_path.with_name("httpx.jsonl")
+                    write_httpx_jsonl(httpx_result, httpx_output_path)
+                raise
             except (RuntimeError, ValueError) as error:
                 httpx_result = build_skipped_httpx_result(httpx_targets, str(error), scope=domain)
 
-            if httpx_result.status == "completed":
+            if httpx_result.status == "completed" or httpx_result.findings:
                 httpx_output_path = output_path.with_name("httpx.jsonl")
                 write_httpx_jsonl(httpx_result, httpx_output_path)
+            if export_urls_path is not None:
+                save_live_urls(
+                    (
+                        str(finding.get("url") or "")
+                        for finding in httpx_result.findings
+                    ),
+                    export_urls_path,
+                )
 
             if display is not None:
                 display.finish_provider(
@@ -677,12 +734,206 @@ def run_live_nmap_enrichment(
     return build_multi_nmap_enrichment(target.target_host, runs)
 
 
+def _execute_resolved_tcp_target(
+    *,
+    target: TargetInfo,
+    resolution_duration: float,
+    args: object,
+    ports_to_scan: list[int],
+    match_code_expression: str | None,
+    match_codes: list[int] | None,
+    scan_stance: ScanStance,
+    max_rate: float | None,
+    http_probing: bool,
+    scan_scope: str,
+    host_discovery: str | None,
+    service_probing: bool,
+    quiet: bool,
+    verbose: bool,
+    shared_pacer: MaxRatePacer | None = None,
+    target_started: float | None = None,
+) -> tuple[
+    ScanResult,
+    int,
+    NmapEnrichmentResult | None,
+    tuple[HostDiscoveryResult, ...] | None,
+    str,
+    str,
+    bool,
+]:
+    """Run host discovery, native TCP scan, optional Nmap, and report formatting."""
+    started_clock = target_started if target_started is not None else time.perf_counter()
+    started_utc = datetime.now(timezone.utc).isoformat()
+    run_id = uuid4().hex
+    host_discovery_results = None
+    discovery_started = time.perf_counter()
+    effective_pacer = (
+        shared_pacer
+        if shared_pacer is not None
+        else (MaxRatePacer(max_rate) if host_discovery and max_rate is not None else None)
+    )
+
+    if host_discovery:
+        target, host_discovery_results = run_host_discovery(
+            target,
+            host_discovery,
+            scan_stance.timeout,
+            ports=ports_to_scan,
+            pacer=effective_pacer,
+        )
+
+    discovery_duration = time.perf_counter() - discovery_started
+    if not quiet:
+        show_target_orientation(
+            target,
+            scan_stance,
+            len(ports_to_scan),
+            max_rate=max_rate,
+            nmap_enabled=getattr(args, "nmap", False),
+            nmap_timeout=getattr(args, "nmap_timeout", None),
+            match_codes=match_codes,
+            host_discovery=host_discovery,
+            http_probing=http_probing,
+            service_probing=service_probing,
+        )
+
+    if host_discovery_results and not any(r.is_up for r in host_discovery_results):
+        native_scan_result = ScanResult(
+            target.target_host,
+            target.resolved_ip,
+            len(ports_to_scan),
+            (),
+            0.0,
+            addresses=target.address_records,
+            status="unconfirmed",
+            requested_ports=tuple(ports_to_scan),
+        )
+    else:
+        native_scan_result = run_port_scan(
+            target=target,
+            ports_to_scan=ports_to_scan,
+            timeout=scan_stance.timeout,
+            max_workers=scan_stance.workers,
+            max_rate=max_rate,
+            quiet=quiet,
+            http_probing=http_probing,
+            **({"pacer": effective_pacer} if effective_pacer is not None else {}),
+            probe_timeout=getattr(args, "probe_timeout", None),
+            **({} if service_probing else {"service_probing": False}),
+        )
+    if not quiet:
+        print_safe(
+            f"{BRIGHT_WHITE}"
+            + wrap_report(
+                f"[*] Native scan: {native_scan_result.status}; "
+                f"{len(native_scan_result.open_ports)} open TCP endpoints; "
+                f"{native_scan_result.duration:.2f}s elapsed"
+            )
+            + RESET
+        )
+    filtered_scan_result = filter_scan_result_by_http_status(
+        native_scan_result,
+        match_codes,
+    )
+    http_status_filter = (
+        format_match_codes(match_codes) if match_codes is not None else None
+    )
+    nmap_enrichment = None
+
+    enrichment_started = time.perf_counter()
+    if getattr(args, "nmap", False) and native_scan_result.status != "interrupted":
+        nmap_enrichment = run_live_nmap_enrichment(
+            target,
+            native_scan_result,
+            getattr(args, "nmap_path", None),
+            getattr(args, "nmap_timeout", None),
+            quiet=quiet,
+        )
+
+    interrupted = native_scan_result.status == "interrupted" or (
+        nmap_enrichment is not None
+        and (
+            nmap_enrichment.status == "interrupted"
+            or any(run.status == "interrupted" for run in nmap_enrichment.runs)
+        )
+    )
+    filtered_scan_result = replace(
+        filtered_scan_result,
+        run_id=run_id,
+        started_at=started_utc,
+        finished_at=datetime.now(timezone.utc).isoformat(),
+        status="interrupted" if interrupted else filtered_scan_result.status,
+        settings={
+            **filtered_scan_result.settings,
+            "resolve_timeout": getattr(args, "resolve_timeout", None),
+            "host_discovery": host_discovery,
+        },
+        phase_durations={
+            **filtered_scan_result.phase_durations,
+            "resolution": resolution_duration,
+            "host_discovery": discovery_duration,
+            "enrichment": time.perf_counter() - enrichment_started,
+            "total": time.perf_counter() - started_clock,
+        },
+    )
+    if quiet:
+        final_panel = build_quiet_final_panel(
+            filtered_scan_result,
+            scan_scope=scan_scope,
+            native_open_port_count=len(native_scan_result.open_ports),
+            http_status_filter=http_status_filter,
+            show_evidence=verbose,
+        )
+    else:
+        final_panel = build_final_panel(
+            filtered_scan_result,
+            scan_scope=scan_scope,
+            native_open_port_count=len(native_scan_result.open_ports),
+            http_status_filter=http_status_filter,
+            show_evidence=verbose,
+        )
+
+    discovery_report = ""
+    if host_discovery_results:
+        discovery_report = "\nHost discovery (unconfirmed addresses excluded):\n" + "\n".join(
+            f"{r.address.address}{'%' + str(r.address.scope_id) if r.address.scope_id else ''}: "
+            f"{'reachable' if r.is_up else r.state}; ports={r.ports}; {r.error or ''}"
+            for r in host_discovery_results
+        )
+    discovery_report = escape_controls(discovery_report, multiline=True)
+    terminal_report = final_panel + discovery_report
+
+    nmap_panel = (
+        build_nmap_panel(nmap_enrichment.terminal_text, quiet=quiet)
+        if nmap_enrichment is not None
+        else None
+    )
+    if nmap_panel is not None:
+        terminal_report = "\n\n".join([terminal_report, nmap_panel])
+
+    saved_report = build_saved_text_report(
+        filtered_scan_result,
+        scan_scope=scan_scope,
+        base_report=final_panel + discovery_report,
+        match_code_expression=match_code_expression,
+        nmap_text=nmap_panel,
+        show_evidence=verbose,
+    )
+    return (
+        filtered_scan_result,
+        len(native_scan_result.open_ports),
+        nmap_enrichment,
+        host_discovery_results,
+        terminal_report,
+        saved_report,
+        interrupted,
+    )
+
+
 def main() -> None:
     """Coordinate the full CLI execution flow."""
     quiet = False
     run_started = time.perf_counter()
-    started_utc = datetime.now(timezone.utc).isoformat()
-    run_id = uuid4().hex
 
     try:
         args = parse_arguments()
@@ -711,11 +962,29 @@ def main() -> None:
             show_banner()
 
         passive_providers = get_passive_providers(args)
+        export_urls_arg = getattr(args, "export_urls", None)
 
         if passive_providers:
+            if scoped_subdomain(args.target, args.target) is None:
+                raise ValueError("Passive discovery requires a valid DNS domain name.")
+            if args.output is not None and not should_create_passive_output_workspace(args.output, None):
+                resolve_subdomain_output_path(args.output)
+            if args.json_output is not None and not should_create_passive_output_workspace("", args.json_output):
+                resolve_subdomain_json_output_path(args.json_output)
+            if export_urls_arg not in (None, ""):
+                resolve_export_urls_path(export_urls_arg)
+            for provider in passive_providers:
+                resolve_provider_executable(
+                    provider_name={"subfinder": "Subfinder", "amass": "Amass", "dnsx": "DNSx"}[provider],
+                    default_command=provider,
+                    path_option=f"--{provider}-path",
+                    explicit_path=getattr(args, f"{provider}_path", None),
+                )
             workspace_dir = (
                 resolve_output_workspace(args.target, reserve=True)
-                if should_create_passive_output_workspace(args.output, args.json_output)
+                if should_create_passive_output_workspace(
+                    args.output, args.json_output, export_urls_arg
+                )
                 else None
             )
             output_path = resolve_subdomain_output_path(
@@ -726,6 +995,11 @@ def main() -> None:
                 args.json_output,
                 workspace_dir=workspace_dir,
             )
+            export_urls_path = resolve_export_urls_path(
+                export_urls_arg,
+                workspace_dir=workspace_dir,
+            )
+            validate_output_destinations(output_path, json_output_path, export_urls_path)
 
             final_panel = run_passive_subdomain_discovery(
                 domain=args.target,
@@ -749,26 +1023,19 @@ def main() -> None:
                 dnsx_timeout=getattr(args, "dnsx_timeout", None),
                 dnsx_retry=getattr(args, "dnsx_retry", None),
                 dnsx_auto_wildcard=getattr(args, "dnsx_auto_wildcard", False),
+                wildcard_check=getattr(args, "wildcard_check", False),
                 dnsx_json=getattr(args, "dnsx_json", False),
                 httpx_enabled=getattr(args, "httpx", False),
                 httpx_binary=getattr(args, "httpx_path", None),
+                httpx_timeout=getattr(args, "httpx_timeout", None),
+                export_urls_path=export_urls_path,
                 quiet=quiet,
                 verbose=getattr(args, "verbose", False),
                 debug=getattr(args, "debug", False),
             )
             print(final_panel)
-        else:
-            workspace_dir = (
-                resolve_output_workspace(args.target, reserve=True)
-                if should_create_tcp_output_workspace(args.output, args.json_output)
-                else None
-            )
-            output_path = resolve_output_path(args.output, workspace_dir=workspace_dir)
-            json_output_path = resolve_json_output_path(
-                args.json_output,
-                workspace_dir=workspace_dir,
-            )
-            validate_output_destinations(output_path, json_output_path)
+        elif getattr(args, "input_list", None):
+            target_entries = load_target_list(args.input_list)
             ports_to_scan = parse_ports_list(args)
             match_code_expression = getattr(args, "match_code", None)
             match_codes = parse_match_codes(match_code_expression)
@@ -780,6 +1047,147 @@ def main() -> None:
             max_rate = resolve_max_rate(args)
             http_probing = resolve_http_probing(args)
             scan_scope = resolve_scan_scope_label(args)
+            host_discovery = resolve_host_discovery(args)
+            verbose = getattr(args, "verbose", False)
+            if args.output is not None and not should_create_tcp_output_workspace(args.output, None):
+                resolve_output_path(args.output)
+            if args.json_output is not None and not should_create_tcp_output_workspace(None, args.json_output):
+                resolve_json_output_path(args.json_output)
+            if export_urls_arg not in (None, ""):
+                resolve_export_urls_path(export_urls_arg)
+
+            batch_label = Path(args.input_list).stem or "input_list"
+            workspace_dir = (
+                resolve_output_workspace(batch_label, reserve=True)
+                if should_create_tcp_output_workspace(
+                    args.output, args.json_output, export_urls_arg
+                )
+                else None
+            )
+            output_path = resolve_output_path(args.output, workspace_dir=workspace_dir)
+            json_output_path = resolve_json_output_path(
+                args.json_output,
+                workspace_dir=workspace_dir,
+            )
+            export_urls_path = resolve_export_urls_path(
+                export_urls_arg,
+                workspace_dir=workspace_dir,
+            )
+            validate_output_destinations(output_path, json_output_path, export_urls_path)
+
+            service_probing = bool(
+                json_output_path is not None
+                or match_codes is not None
+                or verbose
+                or getattr(args, "http_probing", None) is True
+                or export_urls_path is not None
+                or getattr(args, "recommender", False)
+            )
+            batch_pacer = MaxRatePacer(max_rate) if max_rate is not None else None
+            runs = []
+            unresolved_targets: list[dict[str, str]] = []
+            terminal_sections: list[str] = []
+            saved_sections: list[str] = []
+            collected_urls: list[str] = []
+            batch_interrupted = False
+
+            for raw_target in target_entries:
+                target_started = time.perf_counter()
+                try:
+                    resolution_started = time.perf_counter()
+                    target = resolve_target(
+                        raw_target,
+                        address_family=getattr(args, "address_family", "dual-stack"),
+                        **({"timeout": args.resolve_timeout} if getattr(args, "resolve_timeout", None) is not None else {}),
+                    )
+                    resolution_duration = time.perf_counter() - resolution_started
+                except TargetResolutionError as error:
+                    unresolved_targets.append({"target": raw_target, "error": str(error)})
+                    notice = f"[-] Skipping {escape_controls(raw_target)}: {escape_controls(str(error))}"
+                    saved_sections.append(notice)
+                    if not quiet:
+                        print_safe(f"{ALERT_RED}{notice}{RESET}")
+                    continue
+
+                (
+                    filtered_result,
+                    native_count,
+                    nmap_enrichment,
+                    discovery_results,
+                    terminal_report,
+                    saved_report,
+                    interrupted,
+                ) = _execute_resolved_tcp_target(
+                    target=target,
+                    resolution_duration=resolution_duration,
+                    args=args,
+                    ports_to_scan=ports_to_scan,
+                    match_code_expression=match_code_expression,
+                    match_codes=match_codes,
+                    scan_stance=scan_stance,
+                    max_rate=max_rate,
+                    http_probing=http_probing,
+                    scan_scope=scan_scope,
+                    host_discovery=host_discovery,
+                    service_probing=service_probing,
+                    quiet=quiet,
+                    verbose=verbose,
+                    shared_pacer=batch_pacer,
+                    target_started=target_started,
+                )
+                runs.append((filtered_result, nmap_enrichment, native_count, discovery_results))
+                terminal_sections.append(terminal_report)
+                saved_sections.append(saved_report)
+                collected_urls.extend(extract_live_tcp_urls(filtered_result))
+                print_report(terminal_report)
+
+                if getattr(args, "recommender", False) and filtered_result.open_ports:
+                    rec_report = build_recommendations(filtered_result)
+                    rec_report = check_tool_availability(rec_report)
+                    if rec_report.suggestions:
+                        print()
+                        print_report(format_recommendations(rec_report) if quiet else
+                                     f"{INFO_BLUE}{format_recommendations(rec_report)}{RESET}")
+
+                if interrupted:
+                    batch_interrupted = True
+                    break
+
+            save_report("\n\n".join(saved_sections), output_path)
+            if json_output_path is not None:
+                write_multi_tcp_json_report(
+                    runs,
+                    json_output_path,
+                    input_list_path=args.input_list,
+                    unresolved_targets=unresolved_targets,
+                    report_filters=report_filters,
+                )
+            save_live_urls(collected_urls, export_urls_path)
+
+            if batch_interrupted:
+                raise SystemExit(130)
+            if not runs:
+                raise SystemExit(1)
+            if output_path is not None and not quiet:
+                print_safe(f"[*] Report saved to: {output_path}")
+        else:
+            ports_to_scan = parse_ports_list(args)
+            match_code_expression = getattr(args, "match_code", None)
+            match_codes = parse_match_codes(match_code_expression)
+            report_filters = build_http_status_filter_metadata(
+                match_code_expression,
+                match_codes,
+            )
+            scan_stance = resolve_scan_stance(args)
+            max_rate = resolve_max_rate(args)
+            http_probing = resolve_http_probing(args)
+            scan_scope = resolve_scan_scope_label(args)
+            if args.output is not None and not should_create_tcp_output_workspace(args.output, None):
+                resolve_output_path(args.output)
+            if args.json_output is not None and not should_create_tcp_output_workspace(None, args.json_output):
+                resolve_json_output_path(args.json_output)
+            if export_urls_arg not in (None, ""):
+                resolve_export_urls_path(export_urls_arg)
             resolution_started = time.perf_counter()
             target = resolve_target(
                 args.target,
@@ -787,130 +1195,60 @@ def main() -> None:
                 **({"timeout": args.resolve_timeout} if getattr(args, "resolve_timeout", None) is not None else {}),
             )
             resolution_duration = time.perf_counter() - resolution_started
+            workspace_dir = (
+                resolve_output_workspace(args.target, reserve=True)
+                if should_create_tcp_output_workspace(
+                    args.output,
+                    args.json_output,
+                    export_urls_arg,
+                )
+                else None
+            )
+            output_path = resolve_output_path(args.output, workspace_dir=workspace_dir)
+            json_output_path = resolve_json_output_path(
+                args.json_output,
+                workspace_dir=workspace_dir,
+            )
+            export_urls_path = resolve_export_urls_path(
+                export_urls_arg,
+                workspace_dir=workspace_dir,
+            )
+            validate_output_destinations(output_path, json_output_path, export_urls_path)
             host_discovery = resolve_host_discovery(args)
-            host_discovery_results = None
-            discovery_started = time.perf_counter()
-            shared_pacer = MaxRatePacer(max_rate) if host_discovery and max_rate is not None else None
-
-            if host_discovery:
-                target, host_discovery_results = run_host_discovery(
-                    target,
-                    host_discovery,
-                    scan_stance.timeout,
-                    ports=ports_to_scan, pacer=shared_pacer,
-                )
-
-            discovery_duration = time.perf_counter() - discovery_started
-            if not quiet:
-                show_target_orientation(
-                    target,
-                    scan_stance,
-                    len(ports_to_scan),
-                    max_rate=max_rate,
-                    nmap_enabled=getattr(args, "nmap", False),
-                    match_codes=match_codes,
-                    host_discovery=host_discovery,
-                    http_probing=http_probing,
-                )
-
-            if host_discovery_results and not any(r.is_up for r in host_discovery_results):
-                native_scan_result = ScanResult(target.target_host, target.resolved_ip,
-                    len(ports_to_scan), (), 0.0, addresses=target.address_records,
-                    status="unconfirmed", requested_ports=tuple(ports_to_scan))
-            else:
-                native_scan_result = run_port_scan(
-                    target=target,
-                    ports_to_scan=ports_to_scan,
-                    timeout=scan_stance.timeout,
-                    max_workers=scan_stance.workers,
-                    max_rate=max_rate,
-                    quiet=quiet,
-                    http_probing=http_probing,
-                    **({"pacer": shared_pacer} if shared_pacer is not None else {}),
-                    probe_timeout=getattr(args, "probe_timeout", None),
-                )
-            if not quiet:
-                print_safe(f"{BRIGHT_WHITE}" + wrap_report(
-                    f"[*] Native scan: {native_scan_result.status}; "
-                    f"{len(native_scan_result.open_ports)} open TCP endpoints; "
-                    f"{native_scan_result.duration:.2f}s elapsed"
-                ) + RESET)
-            filtered_scan_result = filter_scan_result_by_http_status(
-                native_scan_result,
-                match_codes,
+            verbose = getattr(args, "verbose", False)
+            service_probing = bool(
+                json_output_path is not None
+                or match_codes is not None
+                or verbose
+                or getattr(args, "http_probing", None) is True
+                or export_urls_path is not None
+                or getattr(args, "recommender", False)
             )
-            http_status_filter = (
-                format_match_codes(match_codes) if match_codes is not None else None
-            )
-            nmap_enrichment = None
 
-            enrichment_started = time.perf_counter()
-            if getattr(args, "nmap", False) and native_scan_result.status != "interrupted":
-                nmap_enrichment = run_live_nmap_enrichment(
-                    target,
-                    native_scan_result,
-                    getattr(args, "nmap_path", None),
-                    getattr(args, "nmap_timeout", None),
-                    quiet=quiet,
-                )
-
-            interrupted = native_scan_result.status == "interrupted" or (
-                nmap_enrichment is not None and (
-                    nmap_enrichment.status == "interrupted" or
-                    any(run.status == "interrupted" for run in nmap_enrichment.runs)
-                )
-            )
-            filtered_scan_result = replace(filtered_scan_result,
-                run_id=run_id, started_at=started_utc,
-                finished_at=datetime.now(timezone.utc).isoformat(),
-                status="interrupted" if interrupted else filtered_scan_result.status,
-                settings={**filtered_scan_result.settings,
-                    "resolve_timeout": getattr(args, "resolve_timeout", None),
-                    "host_discovery": host_discovery},
-                phase_durations={**filtered_scan_result.phase_durations,
-                    "resolution": resolution_duration,
-                    "host_discovery": discovery_duration,
-                    "enrichment": time.perf_counter() - enrichment_started,
-                    "total": time.perf_counter() - run_started})
-            if quiet:
-                final_panel = build_quiet_final_panel(
-                    filtered_scan_result,
-                    scan_scope=scan_scope,
-                    native_open_port_count=len(native_scan_result.open_ports),
-                    http_status_filter=http_status_filter,
-                )
-            else:
-                final_panel = build_final_panel(
-                    filtered_scan_result,
-                    scan_scope=scan_scope,
-                    native_open_port_count=len(native_scan_result.open_ports),
-                    http_status_filter=http_status_filter,
-                )
-
-            discovery_report = ""
-            if host_discovery_results:
-                discovery_report = "\nHost discovery (unconfirmed addresses excluded):\n" + "\n".join(
-                    f"{r.address.address}{'%' + str(r.address.scope_id) if r.address.scope_id else ''}: "
-                    f"{'reachable' if r.is_up else r.state}; ports={r.ports}; {r.error or ''}"
-                    for r in host_discovery_results)
-            discovery_report = escape_controls(discovery_report, multiline=True)
-            terminal_report = final_panel + discovery_report
-
-            nmap_panel = (
-                build_nmap_panel(nmap_enrichment.terminal_text, quiet=quiet)
-                if nmap_enrichment is not None else None
-            )
-            if nmap_panel is not None:
-                terminal_report = "\n\n".join(
-                    [terminal_report, nmap_panel]
-                )
-
-            saved_report = build_saved_text_report(
+            (
                 filtered_scan_result,
-                scan_scope=scan_scope,
-                base_report=final_panel + discovery_report,
+                native_open_count,
+                nmap_enrichment,
+                host_discovery_results,
+                terminal_report,
+                saved_report,
+                interrupted,
+            ) = _execute_resolved_tcp_target(
+                target=target,
+                resolution_duration=resolution_duration,
+                args=args,
+                ports_to_scan=ports_to_scan,
                 match_code_expression=match_code_expression,
-                nmap_text=nmap_panel,
+                match_codes=match_codes,
+                scan_stance=scan_stance,
+                max_rate=max_rate,
+                http_probing=http_probing,
+                scan_scope=scan_scope,
+                host_discovery=host_discovery,
+                service_probing=service_probing,
+                quiet=quiet,
+                verbose=verbose,
+                target_started=run_started,
             )
 
             save_report(saved_report, output_path)
@@ -921,11 +1259,27 @@ def main() -> None:
                     json_output_path,
                     report_filters=report_filters,
                     nmap_enrichment=nmap_enrichment,
-                    native_open_port_count=len(native_scan_result.open_ports),
+                    native_open_port_count=native_open_count,
                     host_discovery_results=host_discovery_results,
                 )
 
+            save_live_urls(extract_live_tcp_urls(filtered_scan_result), export_urls_path)
+
             print_report(terminal_report)
+
+            if getattr(args, "recommender", False) and filtered_scan_result.open_ports:
+                rec_report = build_recommendations(filtered_scan_result)
+                rec_report = check_tool_availability(rec_report)
+                if rec_report.suggestions:
+                    print()
+                    print_report(format_recommendations(rec_report) if quiet else
+                                 f"{INFO_BLUE}{format_recommendations(rec_report)}{RESET}")
+                    if workspace_dir is not None:
+                        md_path = workspace_dir / "next_steps.md"
+                        from core.output import atomic_write_text
+                        atomic_write_text(md_path, format_recommendations_markdown(rec_report) + "\n")
+                        if not quiet:
+                            print_safe(f"[*] Recommendations saved to: {md_path}")
 
             if interrupted:
                 raise SystemExit(130)

@@ -297,7 +297,7 @@ class SubdomainBenchmarkTests(unittest.TestCase):
                                           sample["metrics"]["amass_exclusive"]), (700, 600, 300, 400, 300))
                         amass = [entry for entry in ledger if entry["provider"] == "amass"]
                         self.assertEqual([entry["stage"] for entry in amass],
-                                         ["version", "help", "help", "version", "engine", "enum", "subs"])
+                                         ["version", "help", "help", "engine", "enum", "subs"])
                         self.assertNotIn(["enum", "-h"], [entry["arguments"] for entry in amass])
                         enum, subs = (next(entry["arguments"] for entry in amass if entry["stage"] == stage)
                                       for stage in ("enum", "subs"))

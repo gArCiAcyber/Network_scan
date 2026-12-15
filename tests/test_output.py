@@ -169,7 +169,7 @@ class OutputHelperTests(unittest.TestCase):
             workspace_dir / "tcp_report.txt",
         )
 
-    def test_resolve_json_output_path_adds_json_suffix(self) -> None:
+    def test_resolve_json_output_path_adds_json_suffix_and_preserves_explicit_directories(self) -> None:
         self.assertIsNone(resolve_json_output_path(None))
         self.assertEqual(
             resolve_json_output_path("tcp_results"),
@@ -177,7 +177,11 @@ class OutputHelperTests(unittest.TestCase):
         )
         self.assertEqual(
             resolve_json_output_path("reports/tcp_results.json"),
-            resolve_output_dir() / "tcp_results.json",
+            Path.cwd() / "reports" / "tcp_results.json",
+        )
+        self.assertEqual(
+            resolve_json_output_path("reports/tcp_results"),
+            Path.cwd() / "reports" / "tcp_results.json",
         )
         self.assertEqual(
             resolve_json_output_path(""),
@@ -281,6 +285,9 @@ class OutputHelperTests(unittest.TestCase):
                 resolve_output_path,
                 resolve_subdomain_output_path,
                 resolve_nmap_import_output_path,
+                resolve_json_output_path,
+                resolve_subdomain_json_output_path,
+                resolve_nmap_import_json_output_path,
             ):
                 with self.subTest(resolver=resolver.__name__):
                     with self.assertRaisesRegex(ValueError, "file path"):

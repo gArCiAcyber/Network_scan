@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -10,11 +11,13 @@ from unittest.mock import patch
 import hylianscan
 from core.cli import parse_arguments, validate_mode
 from modules.httpx_runner import (
+    HttpxInterrupted,
     HttpxResult,
     build_httpx_command,
     build_skipped_httpx_result,
     format_httpx_summary,
     parse_httpx_jsonl,
+    resolve_httpx_executable,
     run_httpx,
 )
 from modules.subdomain import ProviderRunResult
@@ -79,17 +82,29 @@ class HttpxRunnerTests(unittest.TestCase):
             self.assertIn(flag, command)
 
     def test_runner_sends_normalized_targets_over_stdin_and_parses_jsonl(self) -> None:
-        completed_process = subprocess.CompletedProcess(
-            args=["httpx"],
-            returncode=0,
-            stdout=HTTPX_JSONL,
-            stderr="",
-        )
+        popen = subprocess.Popen
+        captured_stdin: list[str] = []
+        captured_cwd: list[Path] = []
 
-        with patch(
-            "modules.httpx_runner.subprocess.run",
-            return_value=completed_process,
-        ) as run:
+        def launch(command, **kwargs):
+            captured_cwd.append(Path(kwargs["cwd"]))
+            kwargs["stdin"].seek(0)
+            captured_stdin.append(kwargs["stdin"].read().decode("utf-8"))
+            kwargs["stdin"].seek(0)
+            script = (
+                "from pathlib import Path; "
+                "Path('resume.cfg').write_text('temp', encoding='utf-8'); "
+                f"print({HTTPX_JSONL!r})"
+            )
+            return popen([sys.executable, "-u", "-c", script], **kwargs)
+
+        with (
+            patch(
+                "modules.httpx_runner.resolve_httpx_executable",
+                return_value="/opt/tools/httpx",
+            ),
+            patch("modules.httpx_runner.subprocess.Popen", side_effect=launch),
+        ):
             result = run_httpx(
                 ["Example.test", "api.example.test", "example.test."],
                 scope="Example.test.",
@@ -97,14 +112,71 @@ class HttpxRunnerTests(unittest.TestCase):
                 timeout=12.0,
             )
 
-        self.assertEqual(
-            run.call_args.kwargs["input"],
-            "api.example.test\nexample.test\n",
-        )
-        self.assertFalse(run.call_args.kwargs["shell"])
+        self.assertEqual(captured_stdin, ["api.example.test\nexample.test\n"])
+        self.assertFalse(captured_cwd[0].exists())
+        self.assertFalse((Path.cwd() / "resume.cfg").exists())
         self.assertEqual(result.status, "completed")
         self.assertEqual(len(result.findings), 2)
         self.assertEqual(result.findings[0]["status_code"], 200)
+
+    def test_resolve_httpx_executable_falls_back_to_httpx_toolkit_and_rejects_python_httpx(self) -> None:
+        def which_side_effect(name: str) -> str | None:
+            return {"httpx": "/usr/bin/httpx", "httpx-toolkit": "/usr/bin/httpx-toolkit"}.get(name)
+
+        def help_side_effect(command, **kwargs):
+            binary = command[0]
+            output = (
+                "Usage: httpx [OPTIONS] URL"
+                if binary == "/usr/bin/httpx"
+                else "Flags:\n  -tech-detect\n  -status-code\n"
+            )
+            return subprocess.CompletedProcess(command, 0, output, "")
+
+        with (
+            patch("modules.httpx_runner.shutil.which", side_effect=which_side_effect),
+            patch("modules.httpx_runner.subprocess.run", side_effect=help_side_effect),
+        ):
+            self.assertEqual(resolve_httpx_executable(), "/usr/bin/httpx-toolkit")
+
+        with (
+            patch("modules.httpx_runner.shutil.which", side_effect=lambda name: "/usr/bin/httpx" if name == "httpx" else None),
+            patch(
+                "modules.httpx_runner.subprocess.run",
+                return_value=subprocess.CompletedProcess(["httpx"], 0, "Usage: httpx [OPTIONS] URL", ""),
+            ),
+            self.assertRaisesRegex(ValueError, "httpx-toolkit"),
+        ):
+            resolve_httpx_executable()
+
+    def test_runner_retains_partial_jsonl_on_timeout(self) -> None:
+        popen = subprocess.Popen
+        first_record = HTTPX_JSONL.splitlines()[0]
+
+        def launch(command, **kwargs):
+            script = (
+                "import sys, time; "
+                f"print({first_record!r}, flush=True); "
+                "sys.stdout.write('{\"url\":\"incomplete'); sys.stdout.flush(); "
+                "time.sleep(5)"
+            )
+            return popen([sys.executable, "-u", "-c", script], **kwargs)
+
+        with (
+            patch("modules.httpx_runner.resolve_httpx_executable", return_value="httpx"),
+            patch("modules.httpx_runner.subprocess.Popen", side_effect=launch),
+        ):
+            result = run_httpx(["example.test"], scope="example.test", timeout=0.3)
+
+        self.assertEqual(result.status, "timed_out")
+        self.assertEqual(len(result.findings), 1)
+        self.assertEqual(result.findings[0]["url"], "https://example.test")
+        self.assertIn("timed out", result.reason or "")
+
+    def test_httpx_timeout_flag_requires_httpx(self) -> None:
+        with patch("sys.argv", ["hylianscan", "example.test", "-s", "--httpx-timeout", "15"]):
+            args = parse_arguments()
+        with self.assertRaisesRegex(ValueError, "Use --httpx-timeout only together with --httpx"):
+            validate_mode(args)
 
     def test_runner_rejects_invalid_and_out_of_scope_targets_before_execution(self) -> None:
         for target in ("evil.test", "notexample.test", "example.test.evil.test",

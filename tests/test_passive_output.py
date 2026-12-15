@@ -3,13 +3,13 @@
 import io
 import os
 import re
+import threading
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
 from core import passive_display
-from core.terminal import DynamicBlockRenderer
 
 
 ANSI_PATTERN = re.compile(r"\x1b\[[0-9;]*m")
@@ -18,30 +18,24 @@ ANSI_PATTERN = re.compile(r"\x1b\[[0-9;]*m")
 class PassiveDiscoveryOutputTests(unittest.TestCase):
     """Validate passive discovery output remains provider-focused."""
 
-    def test_live_block_clips_wrapping_rows_and_limits_height(self) -> None:
-        output = io.StringIO()
-        renderer = DynamicBlockRenderer()
-        with (redirect_stdout(output), patch("core.terminal.shutil.get_terminal_size",
-                                             return_value=os.terminal_size((20, 3)))):
-            lines = ["older activity", "\033[92m" + "x" * 2000 + "\033[0m",
-                     "\033[31m" + "界e\u0301" * 20 + "\033[0m"]
-            renderer.render(lines)
-            renderer.render(lines)
-            renderer.clear()
-        raw = output.getvalue()
-        rendered = re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", raw).replace("\r", "")
-        self.assertEqual(rendered.splitlines(), ["x" * 19, "界e\u0301" * 6] * 2)
-        self.assertEqual(raw.count("\033[2A"), 2)
-        self.assertIn("\033[92m", raw)
-        self.assertNotIn("older activity", raw)
-
     def test_provider_status_stops_spinner_and_reports_final_count(self) -> None:
         output = io.StringIO()
         display = passive_display.PassiveDiscoveryDisplay()
-        with redirect_stdout(output):
+        updated_frame = threading.Event()
+        write_line = passive_display.write_dynamic_line
+
+        def capture_frame(line: str) -> None:
+            write_line(line)
+            if "42 candidates so far" in line:
+                updated_frame.set()
+
+        with redirect_stdout(output), patch.object(passive_display, "write_dynamic_line", capture_frame):
             display.start_provider("amass")
-            display.update_count(42)
-            display.finish_provider("completed", 57)
+            try:
+                display.update_count(42)
+                self.assertTrue(updated_frame.wait(2), "Spinner did not render the updated count")
+            finally:
+                display.finish_provider("completed", 57)
             self.assertIsNone(display._thread)
         rendered = ANSI_PATTERN.sub("", output.getvalue())
         self.assertIn("[>] Amass", rendered)

@@ -324,6 +324,38 @@ class PanelRenderingTests(unittest.TestCase):
         self.assertNotIn("Requested ports:", report)
         self.assertNotIn("{}", report)
 
+    def test_endpoints_sort_ipv4_numerically_before_ipv6(self) -> None:
+        result = ScanResult(
+            "example.com",
+            "10.0.0.100",
+            1,
+            (
+                PortScanResult(80, "HTTP", None, 0.01, address="10.0.0.100", address_family="ipv4"),
+                PortScanResult(80, "HTTP", None, 0.01, address="2001:db8::1", address_family="ipv6"),
+                PortScanResult(80, "HTTP", None, 0.01, address="10.0.0.2", address_family="ipv4"),
+            ),
+            0.1,
+            addresses=(
+                ResolvedAddress("10.0.0.100", socket.AF_INET),
+                ResolvedAddress("10.0.0.2", socket.AF_INET),
+                ResolvedAddress("2001:db8::1", socket.AF_INET6),
+            ),
+        )
+        report = build_quiet_final_panel(result)
+        self.assertLess(report.index("Open 10.0.0.2:80"), report.index("Open 10.0.0.100:80"))
+        self.assertLess(report.index("Open 10.0.0.100:80"), report.index("Open [2001:db8::1]:80"))
+
+    def test_verbose_evidence_flag_renders_factual_observations_only(self) -> None:
+        http_report = strip_ansi(build_final_panel(make_http_scan_result(), show_evidence=True))
+        self.assertIn("Open 93.184.216.34:80", http_report)
+        self.assertIn("http: HTTP/1.1 301 Moved Permanently", http_report)
+        self.assertIn("server: cloudflare", http_report)
+
+        tls_report = build_quiet_final_panel(make_tls_scan_result(), show_evidence=True)
+        self.assertIn("tls: TLSv1.3 | CN=example.com", tls_report)
+        self.assertNotIn("certificate_expired", tls_report)
+        self.assertNotIn("tls-risk", tls_report)
+
 
 if __name__ == "__main__":
     unittest.main()

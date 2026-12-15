@@ -50,6 +50,9 @@ def split_subject_alt_names(
 
 def decode_der_certificate(der_certificate: bytes) -> dict[str, Any]:
     """Decode a DER certificate using standard-library SSL helpers."""
+    decoder = getattr(getattr(ssl, "_ssl", None), "_test_decode_cert", None)
+    if not callable(decoder):
+        raise ssl.SSLError("DER certificate decoder is unavailable in this Python runtime.")
     pem_certificate = ssl.DER_cert_to_PEM_cert(der_certificate)
     temporary_path = ""
 
@@ -63,7 +66,7 @@ def decode_der_certificate(der_certificate: bytes) -> dict[str, Any]:
             temporary_file.write(pem_certificate)
             temporary_path = temporary_file.name
 
-        return ssl._ssl._test_decode_cert(temporary_path)
+        return decoder(temporary_path)
     finally:
         if temporary_path:
             try:

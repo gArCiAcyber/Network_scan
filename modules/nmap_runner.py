@@ -117,10 +117,7 @@ def run_nmap_service_version_scan(
             status="timed_out", stdout=error.stdout, stderr=error.stderr, command=command
         ) from error
     except OSError as error:
-        raise RuntimeError(f"Unable to start Nmap: {error}") from error
-
-    except OSError as error:
-        raise NmapExecutionError(f"Could not launch Nmap: {error}", command=command) from error
+        raise NmapExecutionError(f"Unable to start Nmap: {error}", command=command) from error
 
     if completed_process.returncode != 0:
         stderr = format_stderr_preview(completed_process.stderr)

@@ -33,10 +33,12 @@ SERVICE_NAMES: dict[int, str] = {
     **COMMON_PORTS,
     110: "POP3",
     143: "IMAP",
+    389: "LDAP",
     636: "LDAPS",
     989: "FTPS-Data",
     993: "IMAPS",
     995: "POP3S",
+    5432: "PostgreSQL",
 }
 
 for probe in PROTOCOL_PROBE_REGISTRY:
