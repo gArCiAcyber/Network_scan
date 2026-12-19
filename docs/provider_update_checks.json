@@ -1,0 +1,1397 @@
+{
+  "regression": "failure",
+  "evidence_complete": true,
+  "results": [
+    {
+      "provider": "subfinder",
+      "version": "2.16.0",
+      "classification": "limited",
+      "platforms": [
+        "Linux",
+        "Windows"
+      ],
+      "architectures": [
+        "amd64",
+        "x86_64"
+      ],
+      "missing_platforms": [],
+      "evidence": [
+        {
+          "provider": "subfinder",
+          "expected_version": "2.16.0",
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "reserved-domain execution and exit behavior"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subfinder_release_compatibility"
+            ],
+            "tests_run": 39,
+            "failures": 2,
+            "errors": 0,
+            "skipped": 0,
+            "output": "................................FF..[-] Subfinder timeout fixture: timed out after 0.15 seconds. Returning partial results.\n..[-] Subfinder unknown flag fixture: exited with status code 2. Returning partial results.\n.\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 39 tests in 0.264s\n\nFAILED (failures=2)\n"
+          },
+          "version": "2.16.0",
+          "compatibility": "tested",
+          "required_flags": [
+            "-d",
+            "-silent"
+          ],
+          "subfinder": {
+            "normal_output": {
+              "arguments": [
+                "-d",
+                "example.test",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 31.426,
+              "reason": null
+            },
+            "empty_output": {
+              "arguments": [
+                "-d",
+                "hylianscan-empty.invalid",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 30.57,
+              "reason": null
+            },
+            "unknown_option": {
+              "arguments": [
+                "--hylianscan-unknown"
+              ],
+              "status": "failed",
+              "exit_code": 2,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 0.051,
+              "reason": "Exited with status code 2."
+            }
+          },
+          "source_availability": {
+            "status": "not_observed",
+            "candidate_count": 0,
+            "required_for_approval": false
+          },
+          "error": "Offline fixture regressions failed."
+        },
+        {
+          "provider": "subfinder",
+          "expected_version": "2.16.0",
+          "platform": "Windows",
+          "architecture": "AMD64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "reserved-domain execution and exit behavior"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subfinder_release_compatibility"
+            ],
+            "tests_run": 39,
+            "failures": 2,
+            "errors": 0,
+            "skipped": 0,
+            "output": "................................FF..[-] Subfinder timeout fixture: timed out after 0.15 seconds. Returning partial results.\n..[-] Subfinder unknown flag fixture: exited with status code 2. Returning partial results.\n.\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 39 tests in 0.387s\n\nFAILED (failures=2)\n"
+          },
+          "version": "2.16.0",
+          "compatibility": "tested",
+          "required_flags": [
+            "-d",
+            "-silent"
+          ],
+          "subfinder": {
+            "normal_output": {
+              "arguments": [
+                "-d",
+                "example.test",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 38.172,
+              "reason": null
+            },
+            "empty_output": {
+              "arguments": [
+                "-d",
+                "hylianscan-empty.invalid",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 21.546,
+              "reason": null
+            },
+            "unknown_option": {
+              "arguments": [
+                "--hylianscan-unknown"
+              ],
+              "status": "failed",
+              "exit_code": 2,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 0.094,
+              "reason": "Exited with status code 2."
+            }
+          },
+          "source_availability": {
+            "status": "not_observed",
+            "candidate_count": 0,
+            "required_for_approval": false
+          },
+          "error": "Offline fixture regressions failed."
+        }
+      ]
+    },
+    {
+      "provider": "subfinder",
+      "version": "2.14.0",
+      "classification": "limited",
+      "platforms": [
+        "Linux",
+        "Windows"
+      ],
+      "architectures": [
+        "amd64",
+        "x86_64"
+      ],
+      "missing_platforms": [],
+      "evidence": [
+        {
+          "provider": "subfinder",
+          "expected_version": "2.14.0",
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "reserved-domain execution and exit behavior"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subfinder_release_compatibility"
+            ],
+            "tests_run": 39,
+            "failures": 2,
+            "errors": 0,
+            "skipped": 0,
+            "output": "................................FF..[-] Subfinder timeout fixture: timed out after 0.15 seconds. Returning partial results.\n..[-] Subfinder unknown flag fixture: exited with status code 2. Returning partial results.\n.\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 39 tests in 0.284s\n\nFAILED (failures=2)\n"
+          },
+          "version": "2.14.0",
+          "compatibility": "tested",
+          "required_flags": [
+            "-d",
+            "-silent"
+          ],
+          "subfinder": {
+            "normal_output": {
+              "arguments": [
+                "-d",
+                "example.test",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [
+                "test.example.test",
+                "test1.example.test",
+                "test11.example.test",
+                "test2.example.test",
+                "test2017082301.example.test",
+                "test6.example.test",
+                "www.test2017090103.example.test",
+                "www.test2017122101.example.test",
+                "www.test2017122102.example.test"
+              ],
+              "diagnostics": [],
+              "elapsed_seconds": 30.758,
+              "reason": null
+            },
+            "empty_output": {
+              "arguments": [
+                "-d",
+                "hylianscan-empty.invalid",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 30.653,
+              "reason": null
+            },
+            "unknown_option": {
+              "arguments": [
+                "--hylianscan-unknown"
+              ],
+              "status": "failed",
+              "exit_code": 2,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 0.101,
+              "reason": "Exited with status code 2."
+            }
+          },
+          "source_availability": {
+            "status": "observed",
+            "candidate_count": 9,
+            "required_for_approval": false
+          },
+          "error": "Offline fixture regressions failed."
+        },
+        {
+          "provider": "subfinder",
+          "expected_version": "2.14.0",
+          "platform": "Windows",
+          "architecture": "AMD64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "reserved-domain execution and exit behavior"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subfinder_release_compatibility"
+            ],
+            "tests_run": 39,
+            "failures": 2,
+            "errors": 0,
+            "skipped": 0,
+            "output": "................................FF..[-] Subfinder timeout fixture: timed out after 0.15 seconds. Returning partial results.\n..[-] Subfinder unknown flag fixture: exited with status code 2. Returning partial results.\n.\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 39 tests in 0.380s\n\nFAILED (failures=2)\n"
+          },
+          "version": "2.14.0",
+          "compatibility": "tested",
+          "required_flags": [
+            "-d",
+            "-silent"
+          ],
+          "subfinder": {
+            "normal_output": {
+              "arguments": [
+                "-d",
+                "example.test",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [
+                "test.example.test",
+                "test1.example.test",
+                "test11.example.test",
+                "test2.example.test",
+                "test2017082301.example.test",
+                "test6.example.test",
+                "www.test2017090103.example.test",
+                "www.test2017122101.example.test",
+                "www.test2017122102.example.test"
+              ],
+              "diagnostics": [],
+              "elapsed_seconds": 21.766,
+              "reason": null
+            },
+            "empty_output": {
+              "arguments": [
+                "-d",
+                "hylianscan-empty.invalid",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 30.891,
+              "reason": null
+            },
+            "unknown_option": {
+              "arguments": [
+                "--hylianscan-unknown"
+              ],
+              "status": "failed",
+              "exit_code": 2,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 0.141,
+              "reason": "Exited with status code 2."
+            }
+          },
+          "source_availability": {
+            "status": "observed",
+            "candidate_count": 9,
+            "required_for_approval": false
+          },
+          "error": "Offline fixture regressions failed."
+        }
+      ]
+    },
+    {
+      "provider": "subfinder",
+      "version": "2.17.0",
+      "classification": "limited",
+      "platforms": [
+        "Linux",
+        "Windows"
+      ],
+      "architectures": [
+        "amd64",
+        "x86_64"
+      ],
+      "missing_platforms": [],
+      "evidence": [
+        {
+          "provider": "subfinder",
+          "expected_version": "2.17.0",
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "reserved-domain execution and exit behavior"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subfinder_release_compatibility"
+            ],
+            "tests_run": 39,
+            "failures": 2,
+            "errors": 0,
+            "skipped": 0,
+            "output": "................................FF..[-] Subfinder timeout fixture: timed out after 0.15 seconds. Returning partial results.\n..[-] Subfinder unknown flag fixture: exited with status code 2. Returning partial results.\n.\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 39 tests in 0.265s\n\nFAILED (failures=2)\n"
+          },
+          "version": "2.17.0",
+          "compatibility": "untested",
+          "required_flags": [
+            "-d",
+            "-silent"
+          ],
+          "subfinder": {
+            "normal_output": {
+              "arguments": [
+                "-d",
+                "example.test",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 41.031,
+              "reason": null
+            },
+            "empty_output": {
+              "arguments": [
+                "-d",
+                "hylianscan-empty.invalid",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 33.39,
+              "reason": null
+            },
+            "unknown_option": {
+              "arguments": [
+                "--hylianscan-unknown"
+              ],
+              "status": "failed",
+              "exit_code": 2,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 0.051,
+              "reason": "Exited with status code 2."
+            }
+          },
+          "source_availability": {
+            "status": "not_observed",
+            "candidate_count": 0,
+            "required_for_approval": false
+          },
+          "error": "Offline fixture regressions failed."
+        },
+        {
+          "provider": "subfinder",
+          "expected_version": "2.17.0",
+          "platform": "Windows",
+          "architecture": "AMD64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "reserved-domain execution and exit behavior"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subfinder_release_compatibility"
+            ],
+            "tests_run": 39,
+            "failures": 2,
+            "errors": 0,
+            "skipped": 0,
+            "output": "................................FF..[-] Subfinder timeout fixture: timed out after 0.15 seconds. Returning partial results.\n..[-] Subfinder unknown flag fixture: exited with status code 2. Returning partial results.\n.\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 39 tests in 0.382s\n\nFAILED (failures=2)\n"
+          },
+          "version": "2.17.0",
+          "compatibility": "untested",
+          "required_flags": [
+            "-d",
+            "-silent"
+          ],
+          "subfinder": {
+            "normal_output": {
+              "arguments": [
+                "-d",
+                "example.test",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 30.828,
+              "reason": null
+            },
+            "empty_output": {
+              "arguments": [
+                "-d",
+                "hylianscan-empty.invalid",
+                "-silent"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 34.844,
+              "reason": null
+            },
+            "unknown_option": {
+              "arguments": [
+                "--hylianscan-unknown"
+              ],
+              "status": "failed",
+              "exit_code": 2,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": 0.094,
+              "reason": "Exited with status code 2."
+            }
+          },
+          "source_availability": {
+            "status": "not_observed",
+            "candidate_count": 0,
+            "required_for_approval": false
+          },
+          "error": "Offline fixture regressions failed."
+        }
+      ]
+    },
+    {
+      "provider": "amass",
+      "version": "4.2.0",
+      "classification": "limited",
+      "platforms": [
+        "Linux",
+        "Windows"
+      ],
+      "architectures": [
+        "amd64",
+        "x86_64"
+      ],
+      "missing_platforms": [],
+      "evidence": [
+        {
+          "provider": "amass",
+          "expected_version": "4.2.0",
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "reserved-domain execution and exit behavior"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subdomain"
+            ],
+            "tests_run": 81,
+            "failures": 2,
+            "errors": 1,
+            "skipped": 0,
+            "output": "................................FF.........E.....................................\n======================================================================\nERROR: test_cli_forwards_dnsx_controls_to_passive_orchestration (tests.test_subdomain.PassiveProviderExecutableTests.test_cli_forwards_dnsx_controls_to_passive_orchestration)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/hylianscan.py\", line 977, in main\n    resolve_provider_executable(\n  File \"/home/runner/work/Network_scan/Network_scan/modules/subdomain.py\", line 94, in resolve_provider_executable\n    raise ValueError(build_provider_missing_message(provider_name, path_option))\nValueError: Subfinder executable was not found. Install Subfinder and make it available in PATH, or provide the executable path manually with --subfinder-path.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_subdomain.py\", line 478, in test_cli_forwards_dnsx_controls_to_passive_orchestration\n    hylianscan.main()\n  File \"/home/runner/work/Network_scan/Network_scan/hylianscan.py\", line 1297, in main\n    raise SystemExit(1) from error\nSystemExit: 1\n\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 81 tests in 4.088s\n\nFAILED (failures=2, errors=1)\n"
+          },
+          "version": "4.2.0",
+          "compatibility": "tested",
+          "required_flags": [
+            "-d",
+            "-passive"
+          ],
+          "amass": {
+            "normal_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "example.test"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [
+                "The enumeration has finished"
+              ],
+              "elapsed_seconds": 30.887,
+              "reason": null
+            },
+            "empty_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "hylianscan-empty.invalid"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [
+                "The enumeration has finished"
+              ],
+              "elapsed_seconds": 29.681,
+              "reason": null
+            }
+          },
+          "source_availability": {
+            "status": "not_observed",
+            "candidate_count": 0,
+            "required_for_approval": false
+          },
+          "error": "Offline fixture regressions failed."
+        },
+        {
+          "provider": "amass",
+          "expected_version": "4.2.0",
+          "platform": "Windows",
+          "architecture": "AMD64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "reserved-domain execution and exit behavior"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subdomain"
+            ],
+            "tests_run": 81,
+            "failures": 2,
+            "errors": 1,
+            "skipped": 1,
+            "output": "................................FF.........E..................................s..\n======================================================================\nERROR: test_cli_forwards_dnsx_controls_to_passive_orchestration (tests.test_subdomain.PassiveProviderExecutableTests.test_cli_forwards_dnsx_controls_to_passive_orchestration)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\hylianscan.py\", line 977, in main\n    resolve_provider_executable(\n  File \"D:\\a\\Network_scan\\Network_scan\\modules\\subdomain.py\", line 94, in resolve_provider_executable\n    raise ValueError(build_provider_missing_message(provider_name, path_option))\nValueError: Subfinder executable was not found. Install Subfinder and make it available in PATH, or provide the executable path manually with --subfinder-path.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_subdomain.py\", line 478, in test_cli_forwards_dnsx_controls_to_passive_orchestration\n    hylianscan.main()\n  File \"D:\\a\\Network_scan\\Network_scan\\hylianscan.py\", line 1297, in main\n    raise SystemExit(1) from error\nSystemExit: 1\n\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 81 tests in 4.550s\n\nFAILED (failures=2, errors=1, skipped=1)\n"
+          },
+          "version": "4.2.0",
+          "compatibility": "tested",
+          "required_flags": [
+            "-d",
+            "-passive"
+          ],
+          "amass": {
+            "normal_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "example.test"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [
+                "The enumeration has finished"
+              ],
+              "elapsed_seconds": 32.485,
+              "reason": null
+            },
+            "empty_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "hylianscan-empty.invalid"
+              ],
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [],
+              "diagnostics": [
+                "The enumeration has finished"
+              ],
+              "elapsed_seconds": 30.203,
+              "reason": null
+            }
+          },
+          "source_availability": {
+            "status": "not_observed",
+            "candidate_count": 0,
+            "required_for_approval": false
+          },
+          "error": "Offline fixture regressions failed."
+        }
+      ]
+    },
+    {
+      "provider": "amass",
+      "version": "5.0.0",
+      "classification": "limited",
+      "platforms": [
+        "Linux",
+        "Windows"
+      ],
+      "architectures": [
+        "amd64",
+        "x86_64"
+      ],
+      "missing_platforms": [],
+      "evidence": [
+        {
+          "provider": "amass",
+          "expected_version": "5.0.0",
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subdomain"
+            ],
+            "tests_run": 81,
+            "failures": 2,
+            "errors": 1,
+            "skipped": 0,
+            "output": "................................FF.........E.....................................\n======================================================================\nERROR: test_cli_forwards_dnsx_controls_to_passive_orchestration (tests.test_subdomain.PassiveProviderExecutableTests.test_cli_forwards_dnsx_controls_to_passive_orchestration)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/hylianscan.py\", line 977, in main\n    resolve_provider_executable(\n  File \"/home/runner/work/Network_scan/Network_scan/modules/subdomain.py\", line 94, in resolve_provider_executable\n    raise ValueError(build_provider_missing_message(provider_name, path_option))\nValueError: Subfinder executable was not found. Install Subfinder and make it available in PATH, or provide the executable path manually with --subfinder-path.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_subdomain.py\", line 478, in test_cli_forwards_dnsx_controls_to_passive_orchestration\n    hylianscan.main()\n  File \"/home/runner/work/Network_scan/Network_scan/hylianscan.py\", line 1297, in main\n    raise SystemExit(1) from error\nSystemExit: 1\n\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 81 tests in 3.973s\n\nFAILED (failures=2, errors=1)\n"
+          },
+          "version": "5.0.0",
+          "compatibility": "tested",
+          "required_flags": [
+            "-config",
+            "-d",
+            "-dir",
+            "-names",
+            "-nocolor"
+          ],
+          "amass": {
+            "normal_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "example.test"
+              ],
+              "status": "timed_out",
+              "exit_code": null,
+              "subdomains": [
+                "example.test"
+              ],
+              "diagnostics": [
+                "Amass session-b7504a82-2407-4802-a02f-95ebfe589127.log: {\"time\":\"2026-12-19T13:25:14.469173304Z\",\"level\":\"INFO\",\"msg\":\"Database connection established\",\"dsn\":\"/tmp/tmpo9tfir6a/amass/assetdb.db?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)\",\"session\":\"b7504a82-2407-4802-a02f-95ebfe589127\"}",
+                "Amass session-b7504a82-2407-4802-a02f-95ebfe589127.log: {\"time\":\"2026-12-19T13:25:57.970697241Z\",\"level\":\"ERROR\",\"msg\":\"Failed to use the API endpoint: Get \\\"https://dnsrepo.noc.org/?domain=example.test\\\": dial tcp 54.39.132.136:443: connect: connection refused\",\"session\":\"b7504a82-2407-4802-a02f-95ebfe589127\",\"plugin\":{\"name\":\"DNSRepo\",\"handler\":\"DNSRepo-Handler\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.34700815Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Contract-Record-Expansion\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347013558Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Email-Expansion\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347020468Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"TLCert-Expansion\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347029282Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"URL-Expansion\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347036993Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"GLEIF\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.34704176Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Horizontals\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.34704825Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"HTTP-Probes\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.34706182Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"RDAP\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347066677Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Bing\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347071935Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"DNSHistory\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347075611Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"DuckDuckGo\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347079557Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"GitHub-IPVerse\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347082781Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"RapidDNS\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347085786Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"SiteDossier\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347094018Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"WHOIS\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347100818Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"IP-Netblock\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347105766Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"JARM-Fingerprint\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347110803Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Known-FQDN\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:25:14.347130322Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Verified-Email\"}}",
+                "Amass amass_engine_2026-12-19T13:25:07.log: {\"time\":\"2026-12-19T13:26:22.597691247Z\",\"level\":\"INFO\",\"msg\":\"Terminating the collection engine\"}"
+              ],
+              "elapsed_seconds": 80.015,
+              "reason": "Timed out after 68.1199 seconds."
+            },
+            "empty_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "hylianscan-empty.invalid"
+              ],
+              "status": "timed_out",
+              "exit_code": null,
+              "subdomains": [
+                "hylianscan-empty.invalid"
+              ],
+              "diagnostics": [
+                "Amass session-14bb1bd5-f474-406e-88ca-a7fd6867df90.log: {\"time\":\"2026-12-19T13:26:32.738657742Z\",\"level\":\"INFO\",\"msg\":\"Database connection established\",\"session\":\"14bb1bd5-f474-406e-88ca-a7fd6867df90\",\"dsn\":\"/tmp/tmpulmf1b96/amass/assetdb.db?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)\"}",
+                "Amass session-14bb1bd5-f474-406e-88ca-a7fd6867df90.log: {\"time\":\"2026-12-19T13:27:19.943521784Z\",\"level\":\"ERROR\",\"msg\":\"Failed to use the API endpoint: Get \\\"https://dnsrepo.noc.org/?domain=hylianscan-empty.invalid\\\": dial tcp 54.39.132.136:443: connect: connection refused\",\"session\":\"14bb1bd5-f474-406e-88ca-a7fd6867df90\",\"plugin\":{\"name\":\"DNSRepo\",\"handler\":\"DNSRepo-Handler\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640436479Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Contract-Record-Expansion\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640441466Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Email-Expansion\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640445673Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"TLCert-Expansion\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640452493Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"URL-Expansion\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640462989Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"GLEIF\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640469809Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Horizontals\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640480535Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"HTTP-Probes\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640498452Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"RDAP\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.64050321Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Bing\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640511833Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"DNSHistory\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640515558Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"DuckDuckGo\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640520135Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"GitHub-IPVerse\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640523941Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"RapidDNS\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640527677Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"SiteDossier\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640533105Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"WHOIS\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640539855Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"IP-Netblock\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640544973Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"JARM-Fingerprint\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640550862Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Known-FQDN\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:26:32.640566996Z\",\"level\":\"INFO\",\"msg\":\"Plugin started\",\"plugin\":{\"name\":\"Verified-Email\"}}",
+                "Amass amass_engine_2026-12-19T13:26:27.log: {\"time\":\"2026-12-19T13:27:42.762943455Z\",\"level\":\"INFO\",\"msg\":\"Terminating the collection engine\"}"
+              ],
+              "elapsed_seconds": 80.008,
+              "reason": "Timed out after 70.0278 seconds."
+            }
+          },
+          "source_availability": {
+            "status": "observed",
+            "candidate_count": 1,
+            "required_for_approval": false
+          },
+          "error": "Provider execution did not complete: normal_output, empty_output"
+        },
+        {
+          "provider": "amass",
+          "expected_version": "5.0.0",
+          "platform": "Windows",
+          "architecture": "AMD64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subdomain"
+            ],
+            "tests_run": 81,
+            "failures": 2,
+            "errors": 1,
+            "skipped": 1,
+            "output": "................................FF.........E..................................s..\n======================================================================\nERROR: test_cli_forwards_dnsx_controls_to_passive_orchestration (tests.test_subdomain.PassiveProviderExecutableTests.test_cli_forwards_dnsx_controls_to_passive_orchestration)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\hylianscan.py\", line 977, in main\n    resolve_provider_executable(\n  File \"D:\\a\\Network_scan\\Network_scan\\modules\\subdomain.py\", line 94, in resolve_provider_executable\n    raise ValueError(build_provider_missing_message(provider_name, path_option))\nValueError: Subfinder executable was not found. Install Subfinder and make it available in PATH, or provide the executable path manually with --subfinder-path.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_subdomain.py\", line 478, in test_cli_forwards_dnsx_controls_to_passive_orchestration\n    hylianscan.main()\n  File \"D:\\a\\Network_scan\\Network_scan\\hylianscan.py\", line 1297, in main\n    raise SystemExit(1) from error\nSystemExit: 1\n\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 81 tests in 4.058s\n\nFAILED (failures=2, errors=1, skipped=1)\n"
+          },
+          "version": "5.0.0",
+          "compatibility": "tested",
+          "required_flags": [
+            "-config",
+            "-d",
+            "-dir",
+            "-names",
+            "-nocolor"
+          ],
+          "amass": {
+            "normal_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "example.test"
+              ],
+              "status": "timed_out",
+              "exit_code": null,
+              "subdomains": [
+                "example.test"
+              ],
+              "diagnostics": [
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=Service-Banner-URLs",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=Contract-Record-Expansion",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=Email-Expansion",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=TLCert-Expansion",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=URL-Expansion",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=GLEIF",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=Horizontals",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=HTTP-Probes",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=RDAP",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=Bing",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=DNSHistory",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=DuckDuckGo",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=GitHub-IPVerse",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=RapidDNS",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=SiteDossier",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=WHOIS",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=IP-Netblock",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=JARM-Fingerprint",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=Known-FQDN",
+                "Amass engine output: time=2026-12-19T13:25:11.839Z level=INFO msg=\"Plugin started\" plugin.name=Verified-Email",
+                "Amass session-9eff7ace-5e60-45a6-a0d8-17660dacaf9d.log: {\"time\":\"2026-12-19T13:25:12.2693621Z\",\"level\":\"INFO\",\"msg\":\"Database connection established\",\"session\":\"9eff7ace-5e60-45a6-a0d8-17660dacaf9d\",\"dsn\":\"C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\tmp0gohr6vj\\\\amass\\\\assetdb.db?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)\"}",
+                "Amass session-9eff7ace-5e60-45a6-a0d8-17660dacaf9d.log: {\"time\":\"2026-12-19T13:25:47.7190552Z\",\"level\":\"ERROR\",\"msg\":\"Failed to use the API endpoint: Get \\\"https://dnsrepo.noc.org/?domain=example.test\\\": dial tcp 54.39.132.136:443: connectex: No connection could be made because the target machine actively refused it.\",\"plugin\":{\"name\":\"DNSRepo\",\"handler\":\"DNSRepo-Handler\"},\"session\":\"9eff7ace-5e60-45a6-a0d8-17660dacaf9d\"}"
+              ],
+              "elapsed_seconds": 75.11,
+              "reason": "Timed out after 73.625 seconds."
+            },
+            "empty_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "hylianscan-empty.invalid"
+              ],
+              "status": "timed_out",
+              "exit_code": null,
+              "subdomains": [
+                "hylianscan-empty.invalid"
+              ],
+              "diagnostics": [
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=Service-Banner-URLs",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=Contract-Record-Expansion",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=Email-Expansion",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=TLCert-Expansion",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=URL-Expansion",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=GLEIF",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=Horizontals",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=HTTP-Probes",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=RDAP",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=Bing",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=DNSHistory",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=DuckDuckGo",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=GitHub-IPVerse",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=RapidDNS",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=SiteDossier",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=WHOIS",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=IP-Netblock",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=JARM-Fingerprint",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=Known-FQDN",
+                "Amass engine output: time=2026-12-19T13:26:27.071Z level=INFO msg=\"Plugin started\" plugin.name=Verified-Email",
+                "Amass session-5ab6994e-1716-4617-a735-790ec0d997ad.log: {\"time\":\"2026-12-19T13:26:27.4187025Z\",\"level\":\"INFO\",\"msg\":\"Database connection established\",\"session\":\"5ab6994e-1716-4617-a735-790ec0d997ad\",\"dsn\":\"C:\\\\Users\\\\RUNNER~1\\\\AppData\\\\Local\\\\Temp\\\\tmpjx0ct8m2\\\\amass\\\\assetdb.db?_pragma=busy_timeout(30000)&_pragma=journal_mode(WAL)\"}",
+                "Amass session-5ab6994e-1716-4617-a735-790ec0d997ad.log: {\"time\":\"2026-12-19T13:27:10.6493746Z\",\"level\":\"ERROR\",\"msg\":\"Failed to use the API endpoint: Get \\\"https://dnsrepo.noc.org/?domain=hylianscan-empty.invalid\\\": dial tcp 54.39.132.136:443: connectex: No connection could be made because the target machine actively refused it.\",\"session\":\"5ab6994e-1716-4617-a735-790ec0d997ad\",\"plugin\":{\"name\":\"DNSRepo\",\"handler\":\"DNSRepo-Handler\"}}"
+              ],
+              "elapsed_seconds": 75.109,
+              "reason": "Timed out after 73.625 seconds."
+            }
+          },
+          "source_availability": {
+            "status": "observed",
+            "candidate_count": 1,
+            "required_for_approval": false
+          },
+          "error": "Provider execution did not complete: normal_output, empty_output"
+        }
+      ]
+    },
+    {
+      "provider": "amass",
+      "version": "5.1.3",
+      "classification": "limited",
+      "platforms": [
+        "Linux",
+        "Windows"
+      ],
+      "architectures": [
+        "amd64",
+        "x86_64"
+      ],
+      "missing_platforms": [],
+      "evidence": [
+        {
+          "provider": "amass",
+          "expected_version": "5.1.3",
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subdomain"
+            ],
+            "tests_run": 81,
+            "failures": 2,
+            "errors": 1,
+            "skipped": 0,
+            "output": "................................FF.........E.....................................\n======================================================================\nERROR: test_cli_forwards_dnsx_controls_to_passive_orchestration (tests.test_subdomain.PassiveProviderExecutableTests.test_cli_forwards_dnsx_controls_to_passive_orchestration)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/hylianscan.py\", line 977, in main\n    resolve_provider_executable(\n  File \"/home/runner/work/Network_scan/Network_scan/modules/subdomain.py\", line 94, in resolve_provider_executable\n    raise ValueError(build_provider_missing_message(provider_name, path_option))\nValueError: Subfinder executable was not found. Install Subfinder and make it available in PATH, or provide the executable path manually with --subfinder-path.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_subdomain.py\", line 478, in test_cli_forwards_dnsx_controls_to_passive_orchestration\n    hylianscan.main()\n  File \"/home/runner/work/Network_scan/Network_scan/hylianscan.py\", line 1297, in main\n    raise SystemExit(1) from error\nSystemExit: 1\n\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 81 tests in 4.226s\n\nFAILED (failures=2, errors=1)\n"
+          },
+          "version": "5.1.3",
+          "compatibility": "untested",
+          "required_flags": [
+            "-config",
+            "-d",
+            "-dir",
+            "-names",
+            "-nocolor"
+          ],
+          "amass": {
+            "normal_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "example.test"
+              ],
+              "status": "timed_out",
+              "exit_code": null,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": null,
+              "reason": "Amass engine did not become ready."
+            },
+            "empty_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "hylianscan-empty.invalid"
+              ],
+              "status": "timed_out",
+              "exit_code": null,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": null,
+              "reason": "Amass engine did not become ready."
+            }
+          },
+          "source_availability": {
+            "status": "unknown",
+            "candidate_count": 0,
+            "required_for_approval": false
+          },
+          "error": "Provider execution did not complete: normal_output, empty_output"
+        },
+        {
+          "provider": "amass",
+          "expected_version": "5.1.3",
+          "platform": "Windows",
+          "architecture": "AMD64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subdomain"
+            ],
+            "tests_run": 81,
+            "failures": 2,
+            "errors": 1,
+            "skipped": 1,
+            "output": "................................FF.........E..................................s..\n======================================================================\nERROR: test_cli_forwards_dnsx_controls_to_passive_orchestration (tests.test_subdomain.PassiveProviderExecutableTests.test_cli_forwards_dnsx_controls_to_passive_orchestration)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\hylianscan.py\", line 977, in main\n    resolve_provider_executable(\n  File \"D:\\a\\Network_scan\\Network_scan\\modules\\subdomain.py\", line 94, in resolve_provider_executable\n    raise ValueError(build_provider_missing_message(provider_name, path_option))\nValueError: Subfinder executable was not found. Install Subfinder and make it available in PATH, or provide the executable path manually with --subfinder-path.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_subdomain.py\", line 478, in test_cli_forwards_dnsx_controls_to_passive_orchestration\n    hylianscan.main()\n  File \"D:\\a\\Network_scan\\Network_scan\\hylianscan.py\", line 1297, in main\n    raise SystemExit(1) from error\nSystemExit: 1\n\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 81 tests in 4.227s\n\nFAILED (failures=2, errors=1, skipped=1)\n"
+          },
+          "version": "5.1.3",
+          "compatibility": "untested",
+          "required_flags": [
+            "-config",
+            "-d",
+            "-dir",
+            "-names",
+            "-nocolor"
+          ],
+          "amass": {
+            "normal_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "example.test"
+              ],
+              "status": "timed_out",
+              "exit_code": null,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": null,
+              "reason": "Amass engine did not become ready."
+            },
+            "empty_output": {
+              "arguments": [
+                "enum",
+                "-passive",
+                "-d",
+                "hylianscan-empty.invalid"
+              ],
+              "status": "timed_out",
+              "exit_code": null,
+              "subdomains": [],
+              "diagnostics": [],
+              "elapsed_seconds": null,
+              "reason": "Amass engine did not become ready."
+            }
+          },
+          "source_availability": {
+            "status": "unknown",
+            "candidate_count": 0,
+            "required_for_approval": false
+          },
+          "error": "Provider execution did not complete: normal_output, empty_output"
+        }
+      ]
+    },
+    {
+      "provider": "dnsx",
+      "version": "1.3.1",
+      "classification": "limited",
+      "platforms": [
+        "Linux",
+        "Windows"
+      ],
+      "architectures": [
+        "amd64",
+        "x86_64"
+      ],
+      "missing_platforms": [],
+      "evidence": [
+        {
+          "provider": "dnsx",
+          "expected_version": "1.3.1",
+          "platform": "Linux",
+          "architecture": "x86_64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "localhost DNS: A/AAAA, JSON, NXDOMAIN, empty input"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subdomain"
+            ],
+            "tests_run": 81,
+            "failures": 2,
+            "errors": 1,
+            "skipped": 0,
+            "output": "................................FF.........E.....................................\n======================================================================\nERROR: test_cli_forwards_dnsx_controls_to_passive_orchestration (tests.test_subdomain.PassiveProviderExecutableTests.test_cli_forwards_dnsx_controls_to_passive_orchestration)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/hylianscan.py\", line 977, in main\n    resolve_provider_executable(\n  File \"/home/runner/work/Network_scan/Network_scan/modules/subdomain.py\", line 94, in resolve_provider_executable\n    raise ValueError(build_provider_missing_message(provider_name, path_option))\nValueError: Subfinder executable was not found. Install Subfinder and make it available in PATH, or provide the executable path manually with --subfinder-path.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_subdomain.py\", line 478, in test_cli_forwards_dnsx_controls_to_passive_orchestration\n    hylianscan.main()\n  File \"/home/runner/work/Network_scan/Network_scan/hylianscan.py\", line 1297, in main\n    raise SystemExit(1) from error\nSystemExit: 1\n\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"/home/runner/work/Network_scan/Network_scan/tests/test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 81 tests in 4.219s\n\nFAILED (failures=2, errors=1)\n"
+          },
+          "version": "1.3.1",
+          "compatibility": "tested",
+          "required_flags": [
+            "-silent",
+            "-no-color",
+            "-a",
+            "-aaaa",
+            "-r",
+            "-t",
+            "-rl",
+            "-timeout",
+            "-retry",
+            "-auto-wildcard",
+            "-j"
+          ],
+          "dnsx": {
+            "ipv4": {
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [
+                "live.example.test"
+              ],
+              "metadata": [
+                {
+                  "host": "live.example.test",
+                  "ttl": 60,
+                  "resolver": [
+                    "127.0.0.1:43605"
+                  ],
+                  "a": [
+                    "192.0.2.1"
+                  ],
+                  "all": [
+                    "live.example.test.\t60\tIN\tA\t192.0.2.1"
+                  ],
+                  "has_internal_ips": true,
+                  "internal_ips": [
+                    "192.0.2.1"
+                  ],
+                  "status_code": "NOERROR",
+                  "timestamp": "2026-12-19T13:25:10.050002338Z",
+                  "query-time": "1ms"
+                }
+              ],
+              "elapsed_seconds": 0.502
+            },
+            "ipv6": {
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [
+                "live.example.test"
+              ],
+              "metadata": [
+                {
+                  "host": "live.example.test",
+                  "ttl": 60,
+                  "resolver": [
+                    "127.0.0.1:43605"
+                  ],
+                  "aaaa": [
+                    "2001:db8::1"
+                  ],
+                  "all": [
+                    "live.example.test.\t60\tIN\tAAAA\t2001:db8::1"
+                  ],
+                  "has_internal_ips": true,
+                  "internal_ips": [
+                    "2001:db8::1"
+                  ],
+                  "status_code": "NOERROR",
+                  "timestamp": "2026-12-19T13:25:10.524416163Z",
+                  "query-time": "1ms"
+                }
+              ],
+              "elapsed_seconds": 0.452
+            },
+            "dual-stack": {
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [
+                "live.example.test"
+              ],
+              "metadata": [
+                {
+                  "host": "live.example.test",
+                  "ttl": 60,
+                  "resolver": [
+                    "127.0.0.1:43605"
+                  ],
+                  "a": [
+                    "192.0.2.1"
+                  ],
+                  "aaaa": [
+                    "2001:db8::1"
+                  ],
+                  "all": [
+                    "live.example.test.\t60\tIN\tA\t192.0.2.1",
+                    "live.example.test.\t60\tIN\tAAAA\t2001:db8::1"
+                  ],
+                  "has_internal_ips": true,
+                  "internal_ips": [
+                    "192.0.2.1",
+                    "2001:db8::1"
+                  ],
+                  "status_code": "NOERROR",
+                  "timestamp": "2026-12-19T13:25:11.065325938Z",
+                  "query-time": "0s"
+                }
+              ],
+              "elapsed_seconds": 0.552
+            },
+            "empty_input": {
+              "status": "skipped",
+              "reason": "No candidate subdomains to resolve."
+            }
+          },
+          "error": "Offline fixture regressions failed."
+        },
+        {
+          "provider": "dnsx",
+          "expected_version": "1.3.1",
+          "platform": "Windows",
+          "architecture": "AMD64",
+          "status": "failed",
+          "classification": "limited",
+          "checks": [
+            "version",
+            "required CLI options",
+            "localhost DNS: A/AAAA, JSON, NXDOMAIN, empty input"
+          ],
+          "fixtures": {
+            "status": "failed",
+            "modules": [
+              "tests.test_json_exporter",
+              "tests.test_subdomain"
+            ],
+            "tests_run": 81,
+            "failures": 2,
+            "errors": 1,
+            "skipped": 1,
+            "output": "................................FF.........E..................................s..\n======================================================================\nERROR: test_cli_forwards_dnsx_controls_to_passive_orchestration (tests.test_subdomain.PassiveProviderExecutableTests.test_cli_forwards_dnsx_controls_to_passive_orchestration)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\hylianscan.py\", line 977, in main\n    resolve_provider_executable(\n  File \"D:\\a\\Network_scan\\Network_scan\\modules\\subdomain.py\", line 94, in resolve_provider_executable\n    raise ValueError(build_provider_missing_message(provider_name, path_option))\nValueError: Subfinder executable was not found. Install Subfinder and make it available in PATH, or provide the executable path manually with --subfinder-path.\n\nThe above exception was the direct cause of the following exception:\n\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_subdomain.py\", line 478, in test_cli_forwards_dnsx_controls_to_passive_orchestration\n    hylianscan.main()\n  File \"D:\\a\\Network_scan\\Network_scan\\hylianscan.py\", line 1297, in main\n    raise SystemExit(1) from error\nSystemExit: 1\n\n======================================================================\nFAIL: test_tcp_scan_document_contains_open_port_documents (tests.test_json_exporter.JSONExporterTests.test_tcp_scan_document_contains_open_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 869, in test_tcp_scan_document_contains_open_port_documents\n    self.assertEqual(open_ports[0][\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n======================================================================\nFAIL: test_tls_analysis_presence_in_exported_port_documents (tests.test_json_exporter.JSONExporterTests.test_tls_analysis_presence_in_exported_port_documents)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"D:\\a\\Network_scan\\Network_scan\\tests\\test_json_exporter.py\", line 621, in test_tls_analysis_presence_in_exported_port_documents\n    self.assertEqual(port_document[\"tls_analysis\"][\"severity\"], \"low\")\nAssertionError: 'medium' != 'low'\n- medium\n+ low\n\n\n----------------------------------------------------------------------\nRan 81 tests in 4.225s\n\nFAILED (failures=2, errors=1, skipped=1)\n"
+          },
+          "version": "1.3.1",
+          "compatibility": "tested",
+          "required_flags": [
+            "-silent",
+            "-no-color",
+            "-a",
+            "-aaaa",
+            "-r",
+            "-t",
+            "-rl",
+            "-timeout",
+            "-retry",
+            "-auto-wildcard",
+            "-j"
+          ],
+          "dnsx": {
+            "ipv4": {
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [
+                "live.example.test"
+              ],
+              "metadata": [
+                {
+                  "host": "live.example.test",
+                  "ttl": 60,
+                  "resolver": [
+                    "127.0.0.1:55196"
+                  ],
+                  "a": [
+                    "192.0.2.1"
+                  ],
+                  "all": [
+                    "live.example.test.\t60\tIN\tA\t192.0.2.1"
+                  ],
+                  "has_internal_ips": true,
+                  "internal_ips": [
+                    "192.0.2.1"
+                  ],
+                  "status_code": "NOERROR",
+                  "timestamp": "2026-12-19T13:25:15.3768932Z",
+                  "query-time": "1ms"
+                }
+              ],
+              "elapsed_seconds": 0.656
+            },
+            "ipv6": {
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [
+                "live.example.test"
+              ],
+              "metadata": [
+                {
+                  "host": "live.example.test",
+                  "ttl": 60,
+                  "resolver": [
+                    "127.0.0.1:55196"
+                  ],
+                  "aaaa": [
+                    "2001:db8::1"
+                  ],
+                  "all": [
+                    "live.example.test.\t60\tIN\tAAAA\t2001:db8::1"
+                  ],
+                  "has_internal_ips": true,
+                  "internal_ips": [
+                    "2001:db8::1"
+                  ],
+                  "status_code": "NOERROR",
+                  "timestamp": "2026-12-19T13:25:16.0368174Z",
+                  "query-time": "1ms"
+                }
+              ],
+              "elapsed_seconds": 0.672
+            },
+            "dual-stack": {
+              "status": "completed",
+              "exit_code": 0,
+              "subdomains": [
+                "live.example.test"
+              ],
+              "metadata": [
+                {
+                  "host": "live.example.test",
+                  "ttl": 60,
+                  "resolver": [
+                    "127.0.0.1:55196"
+                  ],
+                  "a": [
+                    "192.0.2.1"
+                  ],
+                  "aaaa": [
+                    "2001:db8::1"
+                  ],
+                  "all": [
+                    "live.example.test.\t60\tIN\tA\t192.0.2.1",
+                    "live.example.test.\t60\tIN\tAAAA\t2001:db8::1"
+                  ],
+                  "has_internal_ips": true,
+                  "internal_ips": [
+                    "192.0.2.1",
+                    "2001:db8::1"
+                  ],
+                  "status_code": "NOERROR",
+                  "timestamp": "2026-12-19T13:25:16.6878435Z",
+                  "query-time": "1ms"
+                }
+              ],
+              "elapsed_seconds": 0.656
+            },
+            "empty_input": {
+              "status": "skipped",
+              "reason": "No candidate subdomains to resolve."
+            }
+          },
+          "error": "Offline fixture regressions failed."
+        }
+      ]
+    }
+  ],
+  "registry_proposals": []
+}
